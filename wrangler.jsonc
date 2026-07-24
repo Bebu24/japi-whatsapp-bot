@@ -1,0 +1,21 @@
+{
+  // Configuración del Worker. El deploy se hace conectando el repo
+  // en el dashboard de Cloudflare (Workers & Pages → Create → Import a repository).
+  "name": "japi-whatsapp-bot",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-07-01",
+
+  // KV = la "memoria" del bot (en qué paso va cada conversación).
+  // El id se obtiene al crear el namespace en el dashboard:
+  // Storage & Databases → KV → Create namespace → copiar el ID aquí.
+  "kv_namespaces": [
+    {
+      "binding": "SESSIONS",
+      "id": "PEGAR_AQUI_EL_ID_DEL_KV"
+    }
+  ]
+
+  // Los secretos (WHATSAPP_TOKEN, VERIFY_TOKEN, STRIPE_SECRET_KEY) NO van aquí.
+  // Se ponen en el dashboard: Worker → Settings → Variables and Secrets → tipo "Secret".
+  // Las variables normales (PHONE_NUMBER_ID, ORDER_MODE) también se ponen ahí, tipo "Text".
+}
