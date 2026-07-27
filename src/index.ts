@@ -66,10 +66,13 @@ function extractMessage(body: unknown): (Incoming & { messageId?: string }) | nu
     const m = value?.messages?.[0];
     if (!m) return null; // puede ser una notificación de estado (entregado/leído): ignorar
 
-    const base = {
-      from: normalizeMxNumber(m.from as string),
-      messageId: m.id as string | undefined,
-    };
+    // DIAGNÓSTICO TEMPORAL: imprime el número tal cual lo entrega Meta,
+    // para comparar contra la lista de destinatarios permitidos.
+    // Quitar esta línea cuando el piloto quede estable (registra un dato
+    // personal del cliente en los logs).
+    console.log("mensaje entrante de:", m.from);
+
+    const base = { from: m.from as string, messageId: m.id as string | undefined };
 
     if (m.type === "text") return { ...base, text: m.text?.body };
     if (m.type === "interactive") {
@@ -82,15 +85,4 @@ function extractMessage(body: unknown): (Incoming & { messageId?: string }) | nu
   } catch {
     return null;
   }
-}
-
-// WhatsApp entrega los celulares mexicanos como 521XXXXXXXXXX (con un "1"
-// extra tras el 52), pero la API de envío y la lista de destinatarios de
-// prueba usan 52XXXXXXXXXX. Sin esta normalización, las respuestas rebotan
-// con el error (#131030) "Recipient phone number not in allowed list".
-function normalizeMxNumber(from: string): string {
-  if (from.startsWith("521") && from.length === 13) {
-    return "52" + from.slice(3);
-  }
-  return from;
 }

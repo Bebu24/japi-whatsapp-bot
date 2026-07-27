@@ -5,13 +5,9 @@ import type { Env } from "./types";
 
 const GRAPH_VERSION = "v23.0";
 
-async function send(
-  env: Env,
-  label: string,
-  payload: Record<string, unknown>,
-): Promise<void> {
+async function post(env: Env, payload: Record<string, unknown>): Promise<Response> {
   const url = `https://graph.facebook.com/${GRAPH_VERSION}/${env.PHONE_NUMBER_ID}/messages`;
-  const res = await fetch(url, {
+  return fetch(url, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${env.WHATSAPP_TOKEN}`,
@@ -19,10 +15,54 @@ async function send(
     },
     body: JSON.stringify({ messaging_product: "whatsapp", ...payload }),
   });
-  if (!res.ok) {
-    // La etiqueta dice cuál llamada falló (markRead, text, buttons, list).
-    console.error(`WhatsApp API error [${label}]`, res.status, await res.text());
+}
+
+// México (y Argentina, Brasil) tienen dos formas válidas del mismo número:
+// con y sin el dígito extra después del código de país (52 vs 521). WhatsApp
+// entrega una forma en el webhook y la API de envío puede exigir la otra —
+// depende de cuándo se registró esa cuenta de WhatsApp. Como no es predecible,
+// enviamos con el número tal cual llegó y, si Meta responde 131030
+// ("Recipient phone number not in allowed list"), reintentamos con la
+// forma alterna.
+function altMxNumber(to: string): string | null {
+  if (to.startsWith("521") && to.length === 13) return "52" + to.slice(3); // 521… → 52…
+  if (to.startsWith("52") && to.length === 12) return "521" + to.slice(2); // 52…  → 521…
+  return null;
+}
+
+async function send(
+  env: Env,
+  label: string,
+  payload: Record<string, unknown>,
+): Promise<void> {
+  const res = await post(env, payload);
+  if (res.ok) return;
+
+  const errText = await res.text();
+
+  // Reintento con el formato alterno del número mexicano.
+  const to = typeof payload.to === "string" ? payload.to : null;
+  if (errText.includes("131030") && to) {
+    const alt = altMxNumber(to);
+    if (alt) {
+      console.warn(`[${label}] 131030 con "${to}" — reintentando con "${alt}"`);
+      const retry = await post(env, { ...payload, to: alt });
+      if (retry.ok) {
+        console.log(`[${label}] OK usando el formato "${alt}"`);
+        return;
+      }
+      console.error(
+        `WhatsApp API error [${label}] (reintento)`,
+        retry.status,
+        await retry.text(),
+      );
+      return;
+    }
   }
+
+  // markRead es cosmético (palomitas azules); si falla no rompe nada.
+  const level = label === "markRead" ? console.warn : console.error;
+  level(`WhatsApp API error [${label}]`, res.status, errText);
 }
 
 /** Texto simple. */
