@@ -6,16 +6,20 @@
   "compatibility_date": "2026-07-01",
 
   // KV = la "memoria" del bot (en qué paso va cada conversación).
-  // El id se obtiene al crear el namespace en el dashboard:
-  // Storage & Databases → KV → Create namespace → copiar el ID aquí.
   "kv_namespaces": [
     {
       "binding": "SESSIONS",
       "id": "282d7ab820f44104b9ba8e4e040399a7"
     }
-  ]
+  ],
 
-  // Los secretos (WHATSAPP_TOKEN, VERIFY_TOKEN, STRIPE_SECRET_KEY) NO van aquí.
-  // Se ponen en el dashboard: Worker → Settings → Variables and Secrets → tipo "Secret".
-  // Las variables normales (PHONE_NUMBER_ID, ORDER_MODE) también se ponen ahí, tipo "Text".
+  // Variables NO secretas: viven aquí para que el deploy no las borre.
+  // (El Phone Number ID es un identificador público, no una credencial.)
+  "vars": {
+    "PHONE_NUMBER_ID": "1293437233844300",
+    "ORDER_MODE": "whatsapp"
+  }
+
+  // Los secretos (WHATSAPP_TOKEN, VERIFY_TOKEN) NO van aquí: se ponen en
+  // el dashboard → Settings → Variables and Secrets, tipo "Secret".
 }
