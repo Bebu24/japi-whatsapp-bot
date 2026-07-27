@@ -5,7 +5,11 @@ import type { Env } from "./types";
 
 const GRAPH_VERSION = "v23.0";
 
-async function send(env: Env, payload: Record<string, unknown>): Promise<void> {
+async function send(
+  env: Env,
+  label: string,
+  payload: Record<string, unknown>,
+): Promise<void> {
   const url = `https://graph.facebook.com/${GRAPH_VERSION}/${env.PHONE_NUMBER_ID}/messages`;
   const res = await fetch(url, {
     method: "POST",
@@ -16,14 +20,14 @@ async function send(env: Env, payload: Record<string, unknown>): Promise<void> {
     body: JSON.stringify({ messaging_product: "whatsapp", ...payload }),
   });
   if (!res.ok) {
-    // El error queda en los logs del Worker (dashboard → Logs) para depurar.
-    console.error("WhatsApp API error", res.status, await res.text());
+    // La etiqueta dice cuál llamada falló (markRead, text, buttons, list).
+    console.error(`WhatsApp API error [${label}]`, res.status, await res.text());
   }
 }
 
 /** Texto simple. */
 export function sendText(env: Env, to: string, body: string) {
-  return send(env, { to, type: "text", text: { body } });
+  return send(env, "text", { to, type: "text", text: { body } });
 }
 
 /** Botones (máximo 3). buttons = [{ id, title }] — title máx 20 caracteres. */
@@ -33,7 +37,7 @@ export function sendButtons(
   body: string,
   buttons: { id: string; title: string }[],
 ) {
-  return send(env, {
+  return send(env, "buttons", {
     to,
     type: "interactive",
     interactive: {
@@ -57,7 +61,7 @@ export function sendList(
   buttonLabel: string,
   rows: { id: string; title: string; description?: string }[],
 ) {
-  return send(env, {
+  return send(env, "list", {
     to,
     type: "interactive",
     interactive: {
@@ -73,5 +77,5 @@ export function sendList(
 
 /** Marca el mensaje entrante como leído (palomitas azules). */
 export function markRead(env: Env, messageId: string) {
-  return send(env, { status: "read", message_id: messageId });
+  return send(env, "markRead", { status: "read", message_id: messageId });
 }
