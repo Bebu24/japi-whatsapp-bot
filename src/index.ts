@@ -4,6 +4,7 @@
 // - POST /webhook : Meta lo llama cada vez que alguien le escribe al bot.
 
 import { handleMessage, type Incoming } from "./flow";
+export { Conversation } from "./conversation";
 import type { Env } from "./types";
 import { markRead } from "./whatsapp";
 

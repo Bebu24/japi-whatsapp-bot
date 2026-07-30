@@ -1,10 +1,20 @@
 // ============================================================
-// Catálogo REAL de Japi — derivado de src/lib/products.ts del
-// sitio (misma fuente de verdad). Decisiones aplicadas:
+// ⚠️ PRECIOS DE DEMOSTRACIÓN — NO SON PRECIOS REALES DE JAPI.
+// El sitio de Japi no publica precios (todo es "cotiza por WhatsApp").
+// Estos montos son inventados y redondeados a propósito, para que el
+// circuito de cobro funcione de punta a punta en la demo. El bot los
+// anuncia como de demostración en el chat.
+// Al vender el sistema, se reemplazan por los del cliente real.
+//
+// Para volver a "precio a consultar" en cualquier producto: poner
+// priceMXN en null. El bot lo maneja solo (lo omite del cobro y lo
+// muestra como cotización).
+// ============================================================
+// Catálogo derivado de src/lib/products.ts del sitio de Japi
+// (mismos productos y descripciones). Decisiones aplicadas:
 // - Las 3 tarjetas de "Obleas personalizadas" del sitio son una
 //   sola oferta (mismo waLabel) → aquí es UNA fila.
-// - Sin precios: todos los priceMXN del sitio son null; el bot
-//   arma el pedido y Japi cotiza por el chat.
+// - Precios: ver la advertencia de arriba.
 // - shortName: la lista de WhatsApp corta títulos a 24 caracteres,
 //   por eso algunos nombres largos tienen versión corta. El nombre
 //   completo se usa en el resumen del pedido.
@@ -25,7 +35,7 @@ export const CATALOG: Product[] = [
     name: "Obleas personalizadas",
     shortName: "Obleas personalizadas",
     description: "Díselo con obleas: personalizamos cada una con tu mensaje.",
-    priceMXN: null,
+    priceMXN: 180,
     customizable: true,
   },
   {
@@ -33,7 +43,7 @@ export const CATALOG: Product[] = [
     name: "Gomitas de sabores",
     shortName: "Gomitas de sabores",
     description: "Toronja, guanábana, maracuyá, menta-limón, rompope y más.",
-    priceMXN: null,
+    priceMXN: 65,
     customizable: false,
   },
   {
@@ -41,7 +51,7 @@ export const CATALOG: Product[] = [
     name: "Churritos de sabores",
     shortName: "Churritos de sabores",
     description: "Sal y limón, nopal, quesito, chipotle y habanero.",
-    priceMXN: null,
+    priceMXN: 55,
     customizable: false,
   },
   {
@@ -49,7 +59,7 @@ export const CATALOG: Product[] = [
     name: "Galletas con chispas de chocolate",
     shortName: "Galletas de chocolate",
     description: "Galletas artesanales cubiertas de chispas de chocolate.",
-    priceMXN: null,
+    priceMXN: 75,
     customizable: false,
   },
   {
@@ -57,7 +67,7 @@ export const CATALOG: Product[] = [
     name: "Canasta de regalo",
     shortName: "Canasta de regalo",
     description: "Surtido de dulces artesanales con oblea personalizada.",
-    priceMXN: null,
+    priceMXN: 450,
     customizable: true,
   },
   {
@@ -65,7 +75,7 @@ export const CATALOG: Product[] = [
     name: "Caja de regalo",
     shortName: "Caja de regalo",
     description: "Caja temática con surtido de dulces y obleas personalizadas.",
-    priceMXN: null,
+    priceMXN: 380,
     customizable: true,
   },
   {
@@ -73,7 +83,7 @@ export const CATALOG: Product[] = [
     name: "Lata de regalo",
     shortName: "Lata de regalo",
     description: "Lata temática con surtido de dulces y obleas personalizadas.",
-    priceMXN: null,
+    priceMXN: 320,
     customizable: true,
   },
   {
@@ -81,7 +91,7 @@ export const CATALOG: Product[] = [
     name: "Obleas Fiestas patrias",
     shortName: "Obleas Fiestas patrias",
     description: "Obleas artesanales con orilla de amaranto.",
-    priceMXN: null,
+    priceMXN: 150,
     customizable: false,
   },
   {
@@ -89,7 +99,7 @@ export const CATALOG: Product[] = [
     name: "Obleas de Día de Muertos",
     shortName: "Obleas Día de Muertos",
     description: "Decoradas de Día de Muertos, personalizables con nombre.",
-    priceMXN: null,
+    priceMXN: 160,
     customizable: true,
   },
   {
@@ -97,7 +107,7 @@ export const CATALOG: Product[] = [
     name: "Obleas de Halloween",
     shortName: "Obleas de Halloween",
     description: "Obleas de chocolate decoradas con telaraña, edición Halloween.",
-    priceMXN: null,
+    priceMXN: 150,
     customizable: false,
   },
 ];

@@ -1,11 +1,25 @@
 // Tipos compartidos de todo el bot.
 
-export interface Env {
-  SESSIONS: KVNamespace;
+import type { Conversation } from "./conversation";
 
-  // Variables tipo "Text" en el dashboard
+export interface Env {
+  // Durable Object: una instancia de conversación por número de teléfono.
+  CONVERSATIONS: DurableObjectNamespace<Conversation>;
+
+  // Variables tipo "Text" (definidas en wrangler.jsonc)
   PHONE_NUMBER_ID: string;
-  ORDER_MODE: "stripe" | "whatsapp"; // Japi hoy: "whatsapp" (sin precios no hay cobro)
+  ORDER_MODE: "stripe" | "whatsapp"; // "stripe" = cierra con link de pago
+
+  // Número que recibe el aviso de cada pedido nuevo (el del negocio).
+  // En la demo: TU número, nunca el de Japi. Formato 52XXXXXXXXXX.
+  // Si se deja vacío, el bot simplemente no avisa a nadie.
+  BUSINESS_WHATSAPP?: string;
+
+  // Plantilla aprobada por Meta para el aviso (ver README).
+  // Si no está definida, el aviso se manda como texto libre, que solo
+  // funciona si el negocio escribió al bot en las últimas 24 h.
+  NOTIFY_TEMPLATE_NAME?: string;
+  NOTIFY_TEMPLATE_LANG?: string; // por defecto "es_MX"
 
   // Secretos tipo "Secret" en el dashboard
   WHATSAPP_TOKEN: string;
@@ -18,7 +32,8 @@ export type Step =
   | "BROWSING" // vio la lista del catálogo
   | "QTY" // eligió producto, falta cantidad
   | "CUSTOM" // producto personalizable: falta el texto/ocasión
-  | "CART"; // tiene pedido, decide agregar más o finalizar
+  | "CART" // tiene pedido, decide agregar más o finalizar
+  | "HUMAN"; // pidió hablar con una persona: el bot se calla
 
 export interface CartItem {
   productId: string;
@@ -31,13 +46,7 @@ export interface CartItem {
 export interface Session {
   step: Step;
   pendingProductId?: string;
-  pendingQty?: number; // cantidad ya elegida, esperando personalización
+  pendingQty?: number;
   cart: CartItem[];
   updatedAt: number;
 }
-
-export const EMPTY_SESSION: Session = {
-  step: "MENU",
-  cart: [],
-  updatedAt: 0,
-};

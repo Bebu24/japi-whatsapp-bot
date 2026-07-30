@@ -6,6 +6,7 @@
 // "Japi te cotiza por este chat". Sin precios ni cobro en línea.
 
 import { CATALOG, findProduct, formatMXN } from "./catalog";
+import { notifyBusiness } from "./notify";
 import { getSession, resetSession, saveSession } from "./state";
 import { createCheckoutLink } from "./stripe";
 import type { Env, Session } from "./types";
@@ -33,6 +34,10 @@ export async function handleMessage(env: Env, msg: Incoming): Promise<void> {
   }
 
   switch (session.step) {
+    case "HUMAN":
+      // Una persona de Japi está atendiendo: el bot no interrumpe.
+      // El cliente sale escribiendo "menú" (comando global, arriba).
+      return;
     case "MENU":
       return handleMenu(env, msg.from, input, session);
     case "BROWSING":
@@ -58,8 +63,7 @@ async function sendWelcome(env: Env, to: string): Promise<void> {
       { id: "hablar", title: "Hablar con Japi" },
     ],
   );
-  const session: Session = { step: "MENU", cart: [], updatedAt: 0 };
-  await saveSession(env, to, session);
+  await saveSession(env, to, { step: "MENU", cart: [], updatedAt: 0 });
 }
 
 async function handleMenu(
@@ -74,10 +78,12 @@ async function handleMenu(
     return saveSession(env, to, session);
   }
   if (input === "hablar") {
+    session.step = "HUMAN";
+    await saveSession(env, to, session);
     return sendText(
       env,
       to,
-      "¡Claro! Cuéntanos qué necesitas y el equipo de Japi te responde en breve por este mismo chat. 💬\n\nEscribe *menú* para volver al inicio.",
+      "¡Claro! Cuéntanos qué necesitas y el equipo de Japi te responde en breve por este mismo chat. 💬\n\nEscribe *menú* cuando quieras volver al catálogo.",
     );
   }
   return sendWelcome(env, to);
@@ -87,7 +93,7 @@ async function sendCatalog(env: Env, to: string): Promise<void> {
   await sendList(
     env,
     to,
-    "Este es nuestro catálogo 🍬 Elige un producto para agregarlo a tu pedido:",
+    "Este es nuestro catálogo 🍬 Elige un producto para agregarlo a tu pedido:\n\n_Precios de demostración._",
     "Ver productos",
     CATALOG.map((p) => ({
       id: p.id,
@@ -218,6 +224,9 @@ async function finishOrder(env: Env, to: string, session: Session): Promise<void
           to,
           `${summary}\n\nPara completar tu pedido, paga aquí de forma segura 👇\n${link}`,
         );
+        // El aviso al negocio va después de responderle al cliente: si el
+        // aviso falla, el cliente ya recibió lo suyo.
+        await notifyBusiness(env, to, session);
         await resetSession(env, to);
         return;
       }
@@ -228,8 +237,9 @@ async function finishOrder(env: Env, to: string, session: Session): Promise<void
   await sendText(
     env,
     to,
-    `${summary}\n\n✅ *¡Pedido recibido!* El equipo de Japi te confirmará por este mismo chat el precio, la entrega y la forma de pago.\n\nGracias por tu pedido 🧡 #pontejapi`,
+    `${summary}\n\n✅ *¡Pedido recibido!* El equipo de Japi te confirmará por este mismo chat la entrega y la forma de pago.\n\nGracias por tu pedido 🧡 #pontejapi`,
   );
+  await notifyBusiness(env, to, session);
   await resetSession(env, to);
 }
 
@@ -273,7 +283,12 @@ function cartSummary(session: Session): string {
     const note = i.note ? `\n   ✏️ "${i.note}"` : "";
     return `• ${i.qty} × ${i.name}${price}${note}`;
   });
-  return `🛒 *Tu pedido:*\n${lines.join("\n")}`;
+  const total = session.cart.reduce(
+    (suma, i) => suma + (i.priceMXN ?? 0) * i.qty,
+    0,
+  );
+  const pie = total > 0 ? `\n\n*Total: ${formatMXN(total)}* _(precios de demostración)_` : "";
+  return `🛒 *Tu pedido:*\n${lines.join("\n")}${pie}`;
 }
 
 function parseQty(input: string): number | null {

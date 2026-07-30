@@ -115,6 +115,38 @@ export function sendList(
   });
 }
 
+/**
+ * Mensaje de plantilla (aprobada por Meta). Es la única forma de escribirle
+ * a alguien fuera de la ventana de 24 h — por eso el aviso de pedidos al
+ * negocio la necesita en producción.
+ * OJO: los parámetros de plantilla NO admiten saltos de línea; el llamador
+ * debe mandar cada parámetro en una sola línea.
+ */
+export function sendTemplate(
+  env: Env,
+  to: string,
+  name: string,
+  lang: string,
+  params: string[],
+) {
+  return send(env, "template", {
+    to,
+    type: "template",
+    template: {
+      name,
+      language: { code: lang },
+      components: params.length
+        ? [
+            {
+              type: "body",
+              parameters: params.map((text) => ({ type: "text", text })),
+            },
+          ]
+        : [],
+    },
+  });
+}
+
 /** Marca el mensaje entrante como leído (palomitas azules). */
 export function markRead(env: Env, messageId: string) {
   return send(env, "markRead", { status: "read", message_id: messageId });

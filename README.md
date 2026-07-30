@@ -1,12 +1,18 @@
-# Japi WhatsApp Bot — Piloto (v0.2)
+# Bot de pedidos por WhatsApp — Demo vendible (v0.4)
 
 Bot de pedidos por WhatsApp: menú → catálogo → carrito → total → cierre
 (link de pago Stripe en modo test, o "pedido recibido" estilo funnel).
 
-> ✅ **v0.2: catálogo REAL de Japi** (derivado de `src/lib/products.ts` del sitio).
-> Sin precios (todo es "a cotizar", igual que el sitio): el bot arma el pedido
-> con cantidades y personalización, y Japi cotiza por el chat.
-> Las 3 tarjetas de obleas personalizadas del sitio son 1 fila aquí (misma oferta) → 10 filas, el máximo de WhatsApp.
+> **Qué es esto:** un producto terminado y funcional, listo para vender y
+> adaptar. Usa el catálogo real de Japi como **contenido de muestra** —
+> Japi NO está detrás de esta demo y no recibe nada de ella.
+>
+> ⚠️ **Los precios son de demostración**, inventados y redondeados. El sitio
+> de Japi no publica precios. El bot los anuncia como tales en el chat.
+>
+> **Para adaptarlo a un cliente nuevo:** `src/catalog.ts` (productos y precios),
+> los textos de bienvenida y cierre en `src/flow.ts`, y las variables de
+> `wrangler.jsonc`. Nada más.
 
 ---
 
@@ -14,13 +20,54 @@ Bot de pedidos por WhatsApp: menú → catálogo → carrito → total → cierr
 
 1. El cliente le escribe al número de prueba de Meta.
 2. Meta manda ese mensaje a nuestro Worker (`POST /webhook`).
-3. El Worker lee en KV en qué paso iba la conversación, decide la respuesta
-   y se la manda de vuelta a Meta, que la entrega al cliente.
+3. El Worker le pregunta al Durable Object de ese cliente en qué paso iba,
+   decide la respuesta y se la manda a Meta, que la entrega al cliente.
 4. Productos personalizables (obleas, canastas, cajas, latas, Día de Muertos):
    el bot pide el mensaje/nombre y la ocasión, y lo guarda en el pedido.
 5. Al finalizar: "✅ Pedido recibido, Japi te confirma precio y entrega por este chat".
 
 ---
+
+## Aviso de pedidos al negocio
+
+Cuando un cliente cierra su pedido, el bot le avisa por WhatsApp al número
+de `BUSINESS_WHATSAPP`. **En la demo ese debe ser tu número, nunca el del
+negocio real.** Si se deja vacío, no se avisa a nadie.
+
+Hay dos modos:
+
+**a) Texto libre (para probar hoy).** Deja `NOTIFY_TEMPLATE_NAME` vacío.
+Limitación de Meta: solo llega si ese número le escribió al bot en las
+últimas 24 h. Sirve para probar, no para producción.
+
+**b) Plantilla aprobada (producción).** Meta solo permite escribir fuera de
+la ventana de 24 h con una plantilla aprobada. Se crea en WhatsApp Manager →
+Plantillas de mensajes → Crear:
+
+- Nombre: `nuevo_pedido` · Categoría: **Utilidad** · Idioma: **Español (MX)**
+- Cuerpo (pegar tal cual, con las variables):
+
+  `🔔 Nuevo pedido de {{1}}. Artículos: {{2}}. Total: {{3}}. Responde a este chat para confirmar.`
+
+Al aprobarse, poner `"NOTIFY_TEMPLATE_NAME": "nuevo_pedido"` en `wrangler.jsonc`.
+
+> Los parámetros de plantilla no admiten saltos de línea — por eso el aviso
+> por plantilla va en una sola línea separada por " · ", y el de texto libre
+> va en varias líneas. El código maneja ambos.
+
+## Cobro (Stripe en modo prueba)
+
+Con `"ORDER_MODE": "stripe"`, el pedido cierra con un link de pago por el
+monto exacto. Hace falta el secreto `STRIPE_SECRET_KEY` con una clave
+**`sk_test_...`** (modo prueba: tarjeta `4242 4242 4242 4242`, cualquier
+fecha futura y CVC; no mueve dinero real).
+
+Con `"ORDER_MODE": "whatsapp"` cierra con "el negocio te confirma", sin cobro.
+Se cambia sin tocar código: es el modo para clientes que cotizan.
+
+> El link abre el checkout en la ventana interna de WhatsApp — se ve como si
+> nunca salieras de la app. El cobro nativo dentro del chat no existe en
+> México todavía; esto es lo mismo que hacen las plataformas de pago.
 
 ## Instalación (una sola vez)
 
@@ -31,11 +78,13 @@ Bot de pedidos por WhatsApp: menú → catálogo → carrito → total → cierr
    - Crear repo vacío en GitHub y hacer push (igual que con los sitios).
 3. `npm install` (solo instala herramientas de desarrollo; el Worker no usa dependencias en producción).
 
-### 2. Crear el KV (la memoria del bot)
-Dashboard de Cloudflare → **Storage & Databases → KV → Create namespace**.
-- Nombre sugerido: `japi-bot-sessions`
-- Copiar el **ID** que aparece y pegarlo en `wrangler.jsonc` donde dice
-  `PEGAR_AQUI_EL_ID_DEL_KV`. Commit y push de ese cambio.
+### 2. La memoria del bot: nada que crear
+Desde v0.3 el estado vive en un **Durable Object** (`Conversation`), que se
+crea solo en el primer deploy gracias a la migración declarada en
+`wrangler.jsonc`. No hay que dar de alta nada en el dashboard.
+
+> El KV de la v0.2 ya no se usa. Se puede borrar el namespace
+> `japi-bot-sessions` desde Storage & Databases → KV cuando quieras.
 
 ### 3. Crear el Worker conectado al repo
 Dashboard → **Workers & Pages → Create → Workers → Import a repository**
@@ -45,13 +94,13 @@ Dashboard → **Workers & Pages → Create → Workers → Import a repository**
 - Al terminar tendrás una URL tipo `https://japi-whatsapp-bot.<tu-cuenta>.workers.dev`.
 
 ### 4. Variables y secretos
-Worker → **Settings → Variables and Secrets**:
+`PHONE_NUMBER_ID` y `ORDER_MODE` ya viven en `wrangler.jsonc`. Solo los
+secretos se ponen en el dashboard → Worker → **Settings → Variables and Secrets**:
 
 | Nombre | Tipo | Valor |
 |---|---|---|
-| `PHONE_NUMBER_ID` | Text | El "Identificador del número de teléfono" del panel de Meta |
-| `ORDER_MODE` | Text | `whatsapp` o `stripe` (ver abajo) |
-| `WHATSAPP_TOKEN` | **Secret** | El token de acceso del panel de Meta (el temporal de 24 h para empezar) |
+| `WHATSAPP_TOKEN` | **Secret** | Token permanente del usuario del sistema (Business Manager) |
+| `STRIPE_SECRET_KEY` | **Secret** | Clave `sk_test_...` de Stripe (solo si `ORDER_MODE=stripe`) |
 | `VERIFY_TOKEN` | **Secret** | Una palabra que TÚ inventas, p. ej. `japi-piloto-2026` |
 | `STRIPE_SECRET_KEY` | **Secret** | Solo si `ORDER_MODE=stripe`. Usar la clave **sk_test_...** |
 
@@ -81,12 +130,33 @@ escribe **hola** al número de prueba. Debe responder el menú con botones.
   (errores de la API de WhatsApp o de Stripe).
 - Si Meta rechaza la URL del webhook: casi siempre el `VERIFY_TOKEN` no
   coincide o falta `/webhook` al final de la URL.
-- El token temporal de Meta **caduca a las 24 h**: si el bot deja de responder
-  mañana, es eso — se genera otro en el panel y se actualiza el secreto.
-  (El token permanente lo configuramos en el siguiente paso del piloto.)
+- Si el bot responde con error 401, el token caducó o se pegó mal. El token
+  permanente (usuario del sistema en Business Manager) no caduca.
+- **La app de Meta debe estar en modo Live** y la app debe estar **suscrita al
+  WABA** (`POST /{WABA_ID}/subscribed_apps` en el Explorador de la API Graph).
+  Sin eso, el botón "Probar" del panel sí llega al webhook, pero los mensajes
+  reales de los clientes no. Es el fallo más difícil de diagnosticar.
+- México entrega los números como `521XXXXXXXXXX` pero la API a veces exige
+  `52XXXXXXXXXX`. El bot reintenta solo con el formato alterno al recibir el
+  error 131030.
 
-## Qué sigue (v0.3, cuando el piloto convenza)
+## Qué falta para "terminado"
 
-- Token permanente (usuario de sistema en Business Manager, por dashboard).
-- Avisar a Japi de cada pedido nuevo (mensaje al número del dueño con plantilla).
-- Webhook de Stripe para clientes con precios fijos.
+- **Confirmación de pago en el chat**: hoy el cliente paga y el bot no se
+  entera. Requiere un webhook de Stripe (verificar firma) que dispare el
+  mensaje de "pago recibido".
+- **Datos de entrega**: dirección y fecha, después de pagar.
+- **Fotos de producto** en el catálogo.
+- **Horarios de atención**: fuera de horario, avisar el tiempo de respuesta.
+- **WhatsApp Flows**: elegir producto + cantidad + personalización en un solo
+  formulario nativo, en vez de mensajes sucesivos.
+
+## Historial
+
+- **v0.4** — Precios de demostración; aviso de pedido al negocio
+  (`BUSINESS_WHATSAPP`), por texto libre o por plantilla; cierre con cobro.
+- **v0.3** — Estado en Durable Objects (KV causaba que el bot repitiera el
+  menú); paso "HUMAN" para que el bot se calle tras "Hablar con Japi".
+- **v0.2.1** — Reintento automático con el formato alterno del número mexicano.
+- **v0.2** — Catálogo real de Japi, sin precios, con paso de personalización.
+- **v0.1** — Esqueleto: webhook, menú, catálogo, carrito.

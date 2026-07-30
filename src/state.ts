@@ -1,33 +1,27 @@
-// La "memoria" del bot: qué paso lleva cada número de teléfono.
-// Se guarda en Workers KV como JSON, con expiración de 24 h
-// (si el cliente deja la conversación a medias, al día siguiente empieza limpio).
+// Acceso al estado de la conversación.
+// Cada número de teléfono tiene su propio Durable Object; el nombre del
+// objeto es el número, así que las llamadas de un mismo cliente siempre
+// caen en la misma instancia.
 
 import type { Env, Session } from "./types";
-import { EMPTY_SESSION } from "./types";
 
-const TTL_SECONDS = 60 * 60 * 24; // 24 horas
-
-export async function getSession(env: Env, phone: string): Promise<Session> {
-  const raw = await env.SESSIONS.get(`session:${phone}`);
-  if (!raw) return { ...EMPTY_SESSION, cart: [] };
-  try {
-    return JSON.parse(raw) as Session;
-  } catch {
-    return { ...EMPTY_SESSION, cart: [] };
-  }
+function conversationFor(env: Env, phone: string) {
+  const id = env.CONVERSATIONS.idFromName(phone);
+  return env.CONVERSATIONS.get(id);
 }
 
-export async function saveSession(
+export function getSession(env: Env, phone: string): Promise<Session> {
+  return conversationFor(env, phone).load();
+}
+
+export function saveSession(
   env: Env,
   phone: string,
   session: Session,
 ): Promise<void> {
-  session.updatedAt = Date.now();
-  await env.SESSIONS.put(`session:${phone}`, JSON.stringify(session), {
-    expirationTtl: TTL_SECONDS,
-  });
+  return conversationFor(env, phone).store(session);
 }
 
-export async function resetSession(env: Env, phone: string): Promise<void> {
-  await env.SESSIONS.delete(`session:${phone}`);
+export function resetSession(env: Env, phone: string): Promise<void> {
+  return conversationFor(env, phone).clear();
 }
