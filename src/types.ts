@@ -28,7 +28,8 @@ export interface Env {
   // Secretos tipo "Secret" en el dashboard
   WHATSAPP_TOKEN: string;
   VERIFY_TOKEN: string;
-  STRIPE_SECRET_KEY?: string; // reservado para clientes CON precios
+  STRIPE_SECRET_KEY?: string; // clave sk_test_... / sk_live_...
+  STRIPE_WEBHOOK_SECRET?: string; // secreto de firma (whsec_...) del webhook
 }
 
 export type Step =

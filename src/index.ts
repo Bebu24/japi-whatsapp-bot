@@ -5,6 +5,7 @@
 
 import { handleMessage, type Incoming } from "./flow";
 import { PAGINA_CANCELADO, PAGINA_GRACIAS } from "./pages";
+import { handleStripeWebhook } from "./stripe-webhook";
 export { Conversation } from "./conversation";
 import type { Env } from "./types";
 import { markRead } from "./whatsapp";
@@ -16,6 +17,14 @@ export default {
     // Páginas de retorno del checkout de Stripe.
     if (url.pathname === "/gracias") return html(PAGINA_GRACIAS);
     if (url.pathname === "/cancelado") return html(PAGINA_CANCELADO);
+
+    // Webhook de Stripe (confirmación de pago).
+    if (url.pathname === "/stripe-webhook") {
+      if (request.method !== "POST") {
+        return new Response("Method not allowed", { status: 405 });
+      }
+      return handleStripeWebhook(request, env, ctx);
+    }
 
     if (url.pathname !== "/webhook") {
       return new Response("japi-whatsapp-bot OK", { status: 200 });

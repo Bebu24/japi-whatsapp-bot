@@ -21,10 +21,29 @@ function mismoNumero(a: string, b: string): boolean {
   return limpia(a) === limpia(b);
 }
 
+/** Aviso de que un pedido ya fue PAGADO (lo dispara el webhook de Stripe). */
+export async function notifyPaid(
+  env: Env,
+  customerPhone: string,
+  pedido: string,
+  montoTexto: string,
+): Promise<void> {
+  const destino = env.BUSINESS_WHATSAPP?.trim();
+  if (!destino) return;
+
+  await sendText(
+    env,
+    destino,
+    `💰 *Pedido PAGADO*\n\nCliente: wa.me/${customerPhone}\n\n${pedido}\n\n` +
+      `*Cobrado: ${montoTexto || "ver Stripe"}*\n\n_Modo de prueba: no es dinero real._`,
+  );
+}
+
 export async function notifyBusiness(
   env: Env,
   customerPhone: string,
   session: Session,
+  estado: "pendiente de pago" | "por confirmar" = "por confirmar",
 ): Promise<void> {
   const destino = env.BUSINESS_WHATSAPP?.trim();
   if (!destino) return; // sin destino configurado: no se avisa a nadie
@@ -74,6 +93,6 @@ export async function notifyBusiness(
   await sendText(
     env,
     destino,
-    `🔔 *Pedido nuevo*\n\nCliente: wa.me/${customerPhone}\n\n${lineas.join("\n")}\n\n*Total: ${totalTexto}*\n\n_Precios de demostración._`,
+    `🔔 *Pedido nuevo* (${estado})\n\nCliente: wa.me/${customerPhone}\n\n${lineas.join("\n")}\n\n*Total: ${totalTexto}*\n\n_Precios de demostración._`,
   );
 }

@@ -1,4 +1,4 @@
-# Bot de pedidos por WhatsApp — Demo vendible (v0.5)
+# Bot de pedidos por WhatsApp — Demo vendible (v0.6)
 
 Bot de pedidos por WhatsApp: menú → catálogo → carrito → total → cierre
 (link de pago Stripe en modo test, o "pedido recibido" estilo funnel).
@@ -77,6 +77,31 @@ propio Worker (`src/pages.ts`). Se configura con `PUBLIC_BASE_URL` en
 `wrangler.jsonc`. Al adaptar el sistema a un cliente, ahí se cambian el
 nombre y el color, o se apunta a una página de su sitio.
 
+## Confirmación de pago (webhook de Stripe)
+
+Cuando el cliente paga, Stripe le avisa al Worker y el bot manda la
+confirmación al chat + un segundo aviso al negocio ("Pedido PAGADO").
+
+**Configurar (una vez):**
+
+1. Stripe (con **modo prueba** activado) → Developers → **Webhooks** →
+   *Add endpoint*.
+2. URL: `https://TU-WORKER.workers.dev/stripe-webhook`
+3. Evento a escuchar: **`checkout.session.completed`** (solo ese).
+4. Al crearlo, Stripe muestra el **Signing secret** (`whsec_...`). Cópialo.
+5. Cloudflare → Worker → Settings → Variables and Secrets → **Add** →
+   nombre `STRIPE_WEBHOOK_SECRET`, tipo **Secret**, pegar el `whsec_...`.
+6. Deploy.
+
+> **Por qué la firma importa:** esa URL es pública; cualquiera podría mandarle
+> un POST fingiendo un pago para que el bot confirme un pedido que nadie pagó.
+> El Worker verifica la firma HMAC de Stripe y descarta lo que no cuadre —
+> incluidos eventos legítimos pero viejos (ataques de repetición).
+
+Para probar: haz un pedido, paga con `4242 4242 4242 4242`, y vuelve a
+WhatsApp. Debe estar esperándote la confirmación. En Stripe → Webhooks →
+tu endpoint se ve el historial de entregas y la respuesta del Worker.
+
 ## Instalación (una sola vez)
 
 ### 1. Repo local
@@ -109,6 +134,7 @@ secretos se ponen en el dashboard → Worker → **Settings → Variables and Se
 |---|---|---|
 | `WHATSAPP_TOKEN` | **Secret** | Token permanente del usuario del sistema (Business Manager) |
 | `STRIPE_SECRET_KEY` | **Secret** | Clave `sk_test_...` de Stripe (solo si `ORDER_MODE=stripe`) |
+| `STRIPE_WEBHOOK_SECRET` | **Secret** | Signing secret `whsec_...` del webhook de Stripe |
 | `VERIFY_TOKEN` | **Secret** | Una palabra que TÚ inventas, p. ej. `japi-piloto-2026` |
 | `STRIPE_SECRET_KEY` | **Secret** | Solo si `ORDER_MODE=stripe`. Usar la clave **sk_test_...** |
 
@@ -150,11 +176,6 @@ escribe **hola** al número de prueba. Debe responder el menú con botones.
 
 ## Qué falta para "terminado"
 
-- **Confirmación de pago en el chat**: hoy el cliente paga, ve la página de
-  gracias, y el bot no se entera. Requiere un webhook de Stripe (con
-  verificación de firma) que dispare el mensaje de "pago recibido" y avise
-  al negocio de que el pedido ya está pagado. **Es la pieza que falta para
-  que el circuito quede cerrado.**
 - **Datos de entrega**: dirección y fecha, después de pagar.
 - **Fotos de producto** en el catálogo.
 - **Horarios de atención**: fuera de horario, avisar el tiempo de respuesta.
@@ -163,6 +184,8 @@ escribe **hola** al número de prueba. Debe responder el menú con botones.
 
 ## Historial
 
+- **v0.6** — Webhook de Stripe con verificación de firma: confirmación de
+  pago en el chat y aviso "Pedido PAGADO" al negocio. Circuito cerrado.
 - **v0.5** — Pago como botón (`cta_url`) en vez de enlace crudo; páginas de
   retorno `/gracias` y `/cancelado` servidas por el propio Worker.
 - **v0.4** — Precios de demostración; aviso de pedido al negocio

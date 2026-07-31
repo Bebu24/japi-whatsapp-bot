@@ -217,7 +217,7 @@ async function finishOrder(env: Env, to: string, session: Session): Promise<void
   if (env.ORDER_MODE === "stripe") {
     const payable = session.cart.filter((i) => i.priceMXN !== null);
     if (payable.length > 0) {
-      const link = await createCheckoutLink(env, payable);
+      const link = await createCheckoutLink(env, payable, to);
       if (link) {
         await sendCtaUrl(
           env,
@@ -228,8 +228,9 @@ async function finishOrder(env: Env, to: string, session: Session): Promise<void
           "Pago procesado por Stripe",
         );
         // El aviso al negocio va después de responderle al cliente: si el
-        // aviso falla, el cliente ya recibió lo suyo.
-        await notifyBusiness(env, to, session);
+        // aviso falla, el cliente ya recibió lo suyo. Cuando el pago entre,
+        // el webhook de Stripe mandará el segundo aviso ("PAGADO").
+        await notifyBusiness(env, to, session, "pendiente de pago");
         await resetSession(env, to);
         return;
       }

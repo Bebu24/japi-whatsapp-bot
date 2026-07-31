@@ -10,6 +10,7 @@ import type { CartItem, Env } from "./types";
 export async function createCheckoutLink(
   env: Env,
   cart: CartItem[],
+  customerPhone: string,
 ): Promise<string | null> {
   if (!env.PUBLIC_BASE_URL) {
     console.error("PUBLIC_BASE_URL no está definida en wrangler.jsonc.");
@@ -44,6 +45,18 @@ export async function createCheckoutLink(
       String(Math.round((item.priceMXN ?? 0) * 100)),
     );
   });
+
+  // La metadata viaja con la sesión y vuelve en el webhook: es como el bot
+  // sabe a quién confirmarle el pago (para entonces el carrito ya se borró).
+  const resumen = cart
+    .map((i) => `${i.qty}x ${i.name}${i.note ? ` (${i.note})` : ""}`)
+    .join(" · ")
+    .replace(/\s+/g, " ");
+  const total = cart.reduce((suma, i) => suma + (i.priceMXN ?? 0) * i.qty, 0);
+
+  params.set("metadata[whatsapp]", customerPhone);
+  params.set("metadata[pedido]", resumen.slice(0, 500)); // límite de Stripe
+  params.set("metadata[total]", String(total));
 
   const res = await fetch("https://api.stripe.com/v1/checkout/sessions", {
     method: "POST",
