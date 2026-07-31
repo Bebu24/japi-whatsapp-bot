@@ -14,6 +14,13 @@ import { formatMXN } from "./catalog";
 import type { Env, Session } from "./types";
 import { sendTemplate, sendText } from "./whatsapp";
 
+/** 521XXXXXXXXXX y 52XXXXXXXXXX son la misma línea mexicana. */
+function mismoNumero(a: string, b: string): boolean {
+  const limpia = (n: string) =>
+    n.startsWith("521") && n.length === 13 ? "52" + n.slice(3) : n;
+  return limpia(a) === limpia(b);
+}
+
 export async function notifyBusiness(
   env: Env,
   customerPhone: string,
@@ -22,11 +29,13 @@ export async function notifyBusiness(
   const destino = env.BUSINESS_WHATSAPP?.trim();
   if (!destino) return; // sin destino configurado: no se avisa a nadie
 
-  if (destino === customerPhone) {
-    // Evita que el "negocio" se mande el aviso a sí mismo si en la demo
-    // ambos números son el mismo.
-    console.warn("BUSINESS_WHATSAPP es el mismo número del cliente; no se avisa.");
-    return;
+  // México entrega el número del cliente como 521XXXXXXXXXX y en la
+  // configuración se escribe 52XXXXXXXXXX: hay que comparar normalizado.
+  if (mismoNumero(destino, customerPhone)) {
+    console.warn(
+      "BUSINESS_WHATSAPP es el mismo número del cliente: el aviso caerá en la " +
+        "misma conversación. Para la demo, usa el número de otra persona.",
+    );
   }
 
   const total = session.cart.reduce(

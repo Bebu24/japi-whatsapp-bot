@@ -11,7 +11,13 @@ export async function createCheckoutLink(
   env: Env,
   cart: CartItem[],
 ): Promise<string | null> {
-  if (!env.STRIPE_SECRET_KEY) return null;
+  if (!env.STRIPE_SECRET_KEY) {
+    console.error(
+      "STRIPE_SECRET_KEY no está definida: no se puede generar el link de pago. " +
+        "Agrégala en Settings → Variables and Secrets (clave sk_test_...).",
+    );
+    return null;
+  }
 
   const params = new URLSearchParams();
   params.set("mode", "payment");

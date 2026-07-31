@@ -231,7 +231,11 @@ async function finishOrder(env: Env, to: string, session: Session): Promise<void
         return;
       }
     }
-    console.warn("ORDER_MODE=stripe sin artículos con precio; usando cierre por chat.");
+    console.warn(
+      payable.length === 0
+        ? "ORDER_MODE=stripe pero ningún artículo tiene precio; cierre por chat."
+        : "ORDER_MODE=stripe pero no se pudo generar el link (ver error de Stripe arriba); cierre por chat.",
+    );
   }
 
   await sendText(
