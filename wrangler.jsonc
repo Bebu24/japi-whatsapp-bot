@@ -26,6 +26,11 @@
   "vars": {
     "PHONE_NUMBER_ID": "1293437233844300",
 
+    // URL pública del Worker, SIN barra final. A ella regresa el cliente
+    // tras pagar (/gracias y /cancelado). Si algún día hay dominio propio,
+    // se cambia aquí.
+    "PUBLIC_BASE_URL": "https://japi-whatsapp-bot.novuschronos.workers.dev",
+
     // "stripe" = el pedido cierra con link de pago.
     // "whatsapp" = el pedido cierra con "el negocio te confirma".
     "ORDER_MODE": "stripe",

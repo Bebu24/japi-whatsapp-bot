@@ -10,6 +10,10 @@ export interface Env {
   PHONE_NUMBER_ID: string;
   ORDER_MODE: "stripe" | "whatsapp"; // "stripe" = cierra con link de pago
 
+  // URL pública del Worker (sin barra final). A ella regresa el cliente
+  // después de pagar: PUBLIC_BASE_URL/gracias o /cancelado.
+  PUBLIC_BASE_URL?: string;
+
   // Número que recibe el aviso de cada pedido nuevo (el del negocio).
   // En la demo: TU número, nunca el de Japi. Formato 52XXXXXXXXXX.
   // Si se deja vacío, el bot simplemente no avisa a nadie.

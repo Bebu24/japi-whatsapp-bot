@@ -4,6 +4,7 @@
 // - POST /webhook : Meta lo llama cada vez que alguien le escribe al bot.
 
 import { handleMessage, type Incoming } from "./flow";
+import { PAGINA_CANCELADO, PAGINA_GRACIAS } from "./pages";
 export { Conversation } from "./conversation";
 import type { Env } from "./types";
 import { markRead } from "./whatsapp";
@@ -11,6 +12,11 @@ import { markRead } from "./whatsapp";
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
+
+    // Páginas de retorno del checkout de Stripe.
+    if (url.pathname === "/gracias") return html(PAGINA_GRACIAS);
+    if (url.pathname === "/cancelado") return html(PAGINA_CANCELADO);
+
     if (url.pathname !== "/webhook") {
       return new Response("japi-whatsapp-bot OK", { status: 200 });
     }
@@ -20,6 +26,13 @@ export default {
     return new Response("Method not allowed", { status: 405 });
   },
 } satisfies ExportedHandler<Env>;
+
+function html(body: string): Response {
+  return new Response(body, {
+    status: 200,
+    headers: { "Content-Type": "text/html; charset=utf-8" },
+  });
+}
 
 function verifyWebhook(url: URL, env: Env): Response {
   const mode = url.searchParams.get("hub.mode");

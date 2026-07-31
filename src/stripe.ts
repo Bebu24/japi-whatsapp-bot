@@ -11,6 +11,10 @@ export async function createCheckoutLink(
   env: Env,
   cart: CartItem[],
 ): Promise<string | null> {
+  if (!env.PUBLIC_BASE_URL) {
+    console.error("PUBLIC_BASE_URL no está definida en wrangler.jsonc.");
+    return null;
+  }
   if (!env.STRIPE_SECRET_KEY) {
     console.error(
       "STRIPE_SECRET_KEY no está definida: no se puede generar el link de pago. " +
@@ -21,9 +25,10 @@ export async function createCheckoutLink(
 
   const params = new URLSearchParams();
   params.set("mode", "payment");
-  // Página genérica de Stripe al terminar; en producción sería una página de Japi.
-  params.set("success_url", "https://example.com/gracias");
-  params.set("cancel_url", "https://example.com/cancelado");
+  // Páginas de retorno servidas por el propio Worker (ver src/index.ts).
+  const base = (env.PUBLIC_BASE_URL ?? "").replace(/\/$/, "");
+  params.set("success_url", `${base}/gracias`);
+  params.set("cancel_url", `${base}/cancelado`);
 
   cart.forEach((item, i) => {
     params.set(`line_items[${i}][quantity]`, String(item.qty));

@@ -116,6 +116,35 @@ export function sendList(
 }
 
 /**
+ * Mensaje con botón de enlace (Call-To-Action URL).
+ * Meta mapea la URL a un botón, así el cliente no ve el enlace crudo
+ * —que en el caso de Stripe es larguísimo y da desconfianza—.
+ * Ojo: tocar este botón NO genera webhook; el cliente sale al navegador.
+ */
+export function sendCtaUrl(
+  env: Env,
+  to: string,
+  body: string,
+  buttonLabel: string,
+  url: string,
+  footer?: string,
+) {
+  return send(env, "cta_url", {
+    to,
+    type: "interactive",
+    interactive: {
+      type: "cta_url",
+      body: { text: body },
+      ...(footer ? { footer: { text: footer } } : {}),
+      action: {
+        name: "cta_url",
+        parameters: { display_text: buttonLabel.slice(0, 20), url },
+      },
+    },
+  });
+}
+
+/**
  * Mensaje de plantilla (aprobada por Meta). Es la única forma de escribirle
  * a alguien fuera de la ventana de 24 h — por eso el aviso de pedidos al
  * negocio la necesita en producción.

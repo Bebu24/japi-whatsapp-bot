@@ -1,4 +1,4 @@
-# Bot de pedidos por WhatsApp — Demo vendible (v0.4)
+# Bot de pedidos por WhatsApp — Demo vendible (v0.5)
 
 Bot de pedidos por WhatsApp: menú → catálogo → carrito → total → cierre
 (link de pago Stripe en modo test, o "pedido recibido" estilo funnel).
@@ -65,9 +65,17 @@ fecha futura y CVC; no mueve dinero real).
 Con `"ORDER_MODE": "whatsapp"` cierra con "el negocio te confirma", sin cobro.
 Se cambia sin tocar código: es el modo para clientes que cotizan.
 
-> El link abre el checkout en la ventana interna de WhatsApp — se ve como si
-> nunca salieras de la app. El cobro nativo dentro del chat no existe en
-> México todavía; esto es lo mismo que hacen las plataformas de pago.
+El pago llega como un **botón** ("Pagar ahora"), no como un enlace crudo:
+Meta mapea la URL al botón y el cliente nunca ve la dirección larga de Stripe.
+
+> La ventana interna de WhatsApp solo existe en la app del **teléfono**. En
+> WhatsApp Desktop el enlace se abre en el navegador del sistema — no es un
+> fallo. El cobro nativo dentro del chat no existe en México todavía.
+
+Después de pagar, el cliente vuelve a `/gracias`, una página que sirve el
+propio Worker (`src/pages.ts`). Se configura con `PUBLIC_BASE_URL` en
+`wrangler.jsonc`. Al adaptar el sistema a un cliente, ahí se cambian el
+nombre y el color, o se apunta a una página de su sitio.
 
 ## Instalación (una sola vez)
 
@@ -142,9 +150,11 @@ escribe **hola** al número de prueba. Debe responder el menú con botones.
 
 ## Qué falta para "terminado"
 
-- **Confirmación de pago en el chat**: hoy el cliente paga y el bot no se
-  entera. Requiere un webhook de Stripe (verificar firma) que dispare el
-  mensaje de "pago recibido".
+- **Confirmación de pago en el chat**: hoy el cliente paga, ve la página de
+  gracias, y el bot no se entera. Requiere un webhook de Stripe (con
+  verificación de firma) que dispare el mensaje de "pago recibido" y avise
+  al negocio de que el pedido ya está pagado. **Es la pieza que falta para
+  que el circuito quede cerrado.**
 - **Datos de entrega**: dirección y fecha, después de pagar.
 - **Fotos de producto** en el catálogo.
 - **Horarios de atención**: fuera de horario, avisar el tiempo de respuesta.
@@ -153,6 +163,8 @@ escribe **hola** al número de prueba. Debe responder el menú con botones.
 
 ## Historial
 
+- **v0.5** — Pago como botón (`cta_url`) en vez de enlace crudo; páginas de
+  retorno `/gracias` y `/cancelado` servidas por el propio Worker.
 - **v0.4** — Precios de demostración; aviso de pedido al negocio
   (`BUSINESS_WHATSAPP`), por texto libre o por plantilla; cierre con cobro.
 - **v0.3** — Estado en Durable Objects (KV causaba que el bot repitiera el

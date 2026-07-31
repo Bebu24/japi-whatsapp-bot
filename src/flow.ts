@@ -10,7 +10,7 @@ import { notifyBusiness } from "./notify";
 import { getSession, resetSession, saveSession } from "./state";
 import { createCheckoutLink } from "./stripe";
 import type { Env, Session } from "./types";
-import { sendButtons, sendList, sendText } from "./whatsapp";
+import { sendButtons, sendCtaUrl, sendList, sendText } from "./whatsapp";
 
 export interface Incoming {
   from: string;
@@ -219,10 +219,13 @@ async function finishOrder(env: Env, to: string, session: Session): Promise<void
     if (payable.length > 0) {
       const link = await createCheckoutLink(env, payable);
       if (link) {
-        await sendText(
+        await sendCtaUrl(
           env,
           to,
-          `${summary}\n\nPara completar tu pedido, paga aquí de forma segura 👇\n${link}`,
+          `${summary}\n\nToca el botón para pagar de forma segura.`,
+          "Pagar ahora",
+          link,
+          "Pago procesado por Stripe",
         );
         // El aviso al negocio va después de responderle al cliente: si el
         // aviso falla, el cliente ya recibió lo suyo.
