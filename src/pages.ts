@@ -3,8 +3,11 @@
 // de otro hosting. Al adaptarlo a un cliente, aquí se cambian los colores
 // y el nombre — o se apunta a una página de su sitio.
 
-const MARCA = "Japi";
-const COLOR = "#e07a3f"; // acento cálido, acorde a la marca
+import type { Pedido } from "./db";
+import { SITE } from "./site";
+
+const MARCA = SITE.nombre;
+const COLOR = SITE.color;
 
 function pagina(titulo: string, emoji: string, mensaje: string, nota: string) {
   return `<!DOCTYPE html>
@@ -62,3 +65,108 @@ export const PAGINA_CANCELADO = pagina(
   "No se realizó ningún cargo. Tu pedido sigue guardado: vuelve a WhatsApp y escribe <strong>menú</strong> para retomarlo.",
   "Modo de demostración.",
 );
+
+
+// ---------- Panel de pedidos (/pedidos) ----------
+
+function escapar(t: string): string {
+  return t
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+const ETIQUETA: Record<string, string> = {
+  cotizacion: "Por cotizar",
+  pendiente: "Pendiente de pago",
+  pagado: "Pagado",
+};
+
+export function paginaPedidos(pedidos: Pedido[], hayDB: boolean): string {
+  const filas = pedidos
+    .map((p) => {
+      let articulos = "";
+      try {
+        const items = JSON.parse(p.articulos) as {
+          qty: number;
+          name: string;
+          note?: string;
+        }[];
+        articulos = items
+          .map(
+            (i) =>
+              `${i.qty} × ${escapar(i.name)}` +
+              (i.note ? `<br><span class="nota">✏️ ${escapar(i.note)}</span>` : ""),
+          )
+          .join("<br>");
+      } catch {
+        articulos = escapar(p.articulos);
+      }
+
+      const fecha = new Date(p.creado_en).toLocaleString("es-MX", {
+        dateStyle: "short",
+        timeStyle: "short",
+      });
+      const tel = escapar(p.telefono);
+
+      return `<tr>
+        <td><strong>${escapar(p.folio)}</strong><br><span class="tenue">${fecha}</span></td>
+        <td><a href="https://wa.me/${tel}" target="_blank" rel="noopener">${tel}</a></td>
+        <td>${articulos}</td>
+        <td class="der">$${p.total.toLocaleString("es-MX")}</td>
+        <td><span class="estado ${escapar(p.estado)}">${ETIQUETA[p.estado] ?? escapar(p.estado)}</span></td>
+      </tr>`;
+    })
+    .join("");
+
+  const vacio = hayDB
+    ? "<p class='aviso'>Todavía no hay pedidos registrados.</p>"
+    : "<p class='aviso'>La base de datos D1 no está configurada: los pedidos no se están guardando. Ver el README.</p>";
+
+  return `<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pedidos · ${MARCA}</title>
+<style>
+  body { margin:0; background:#faf6f2; color:#2c2622; padding:24px;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { max-width:1000px; margin:0 auto 20px; display:flex;
+    align-items:baseline; gap:12px; flex-wrap:wrap; }
+  h1 { font-size:20px; margin:0; }
+  .marca { color:${COLOR}; font-weight:700; }
+  .tenue { color:#8a7f75; font-size:12px; }
+  .contenedor { max-width:1000px; margin:0 auto; background:#fff;
+    border-radius:16px; box-shadow:0 4px 20px rgba(0,0,0,.06); overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; font-size:14px; }
+  th { text-align:left; padding:14px 16px; background:#f4ede6;
+    font-size:12px; text-transform:uppercase; letter-spacing:.4px; color:#7a6e63; }
+  td { padding:14px 16px; border-top:1px solid #f0e9e2; vertical-align:top; }
+  .der { text-align:right; white-space:nowrap; }
+  a { color:${COLOR}; }
+  .nota { color:#8a7f75; font-size:12px; }
+  .estado { font-size:12px; padding:4px 10px; border-radius:999px; white-space:nowrap; }
+  .estado.pagado { background:#e3f4e6; color:#1f6b32; }
+  .estado.pendiente { background:#fdf0dd; color:#8a5a12; }
+  .estado.cotizacion { background:#eceff3; color:#4a5560; }
+  .aviso { max-width:1000px; margin:16px auto; color:#7a6e63; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Pedidos</h1>
+    <span class="marca">${MARCA}</span>
+    <span class="tenue">${pedidos.length} más recientes · modo de demostración</span>
+  </header>
+  ${
+    pedidos.length
+      ? `<div class="contenedor"><table>
+    <thead><tr><th>Folio</th><th>Cliente</th><th>Artículos</th><th>Total</th><th>Estado</th></tr></thead>
+    <tbody>${filas}</tbody></table></div>`
+      : vacio
+  }
+</body>
+</html>`;
+}

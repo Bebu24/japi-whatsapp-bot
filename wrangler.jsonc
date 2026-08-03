@@ -14,6 +14,19 @@
     ]
   },
 
+  // Registro de pedidos (opcional pero recomendado).
+  // PASOS: dashboard → Storage & Databases → D1 → Create database
+  // (nombre sugerido: japi-bot-pedidos) → copiar el Database ID →
+  // descomentar el bloque de abajo y pegarlo. La tabla se crea sola.
+  //
+  // "d1_databases": [
+  //   {
+  //     "binding": "DB",
+  //     "database_name": "japi-bot-pedidos",
+  //     "database_id": "PEGAR_AQUI_EL_ID_DE_D1"
+  //   }
+  // ],
+
   // Registra la clase con almacenamiento SQLite (variante del plan gratuito).
   "migrations": [
     {
@@ -35,10 +48,14 @@
     // "whatsapp" = el pedido cierra con "el negocio te confirma".
     "ORDER_MODE": "stripe",
 
+    // Número humano para "Hablar con el negocio" (formato 52XXXXXXXXXX).
+    // Vacío = el equipo contesta en este mismo chat (escenario coexistencia).
+    "HUMAN_WHATSAPP": "",
+
     // Número que recibe el aviso de cada pedido (formato 52XXXXXXXXXX).
     // ⚠️ EN LA DEMO: el número de Sergio o de su socio. NUNCA el de Japi.
     // Debe estar en la lista de destinatarios de prueba de Meta.
-    "BUSINESS_WHATSAPP": "524774636307",
+    "BUSINESS_WHATSAPP": "PONER_AQUI_TU_NUMERO",
 
     // Plantilla aprobada por Meta para el aviso (ver README §Aviso).
     // Déjala vacía para probar con texto libre dentro de la ventana de 24 h.

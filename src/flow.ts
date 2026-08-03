@@ -6,6 +6,7 @@
 // "Japi te cotiza por este chat". Sin precios ni cobro en línea.
 
 import { CATALOG, findProduct, formatMXN } from "./catalog";
+import { guardarPedido, nuevoFolio } from "./db";
 import { notifyBusiness } from "./notify";
 import { getSession, resetSession, saveSession } from "./state";
 import { createCheckoutLink } from "./stripe";
@@ -80,6 +81,24 @@ async function handleMenu(
   if (input === "hablar") {
     session.step = "HUMAN";
     await saveSession(env, to, session);
+
+    const humano = env.HUMAN_WHATSAPP?.trim();
+    if (humano) {
+      // Número dedicado: el dueño no puede contestar aquí, así que se
+      // deriva al chat humano con un mensaje ya escrito.
+      const saludo = encodeURIComponent(
+        "¡Hola Japi! Vengo del catálogo de WhatsApp y quiero preguntarles algo:",
+      );
+      return sendCtaUrl(
+        env,
+        to,
+        "¡Claro! 💬 Toca el botón y te atiende una persona del equipo de Japi.\n\nEscribe *menú* aquí cuando quieras volver al catálogo.",
+        "Escribir a Japi",
+        `https://wa.me/${humano}?text=${saludo}`,
+      );
+    }
+
+    // Coexistencia: el equipo contesta en este mismo chat desde la app.
     return sendText(
       env,
       to,
@@ -210,6 +229,7 @@ async function handleCart(
 
 async function finishOrder(env: Env, to: string, session: Session): Promise<void> {
   const summary = cartSummary(session);
+  const folio = nuevoFolio();
 
   // Modo stripe solo aplica si hay artículos con precio (no es el caso de
   // Japi hoy: todo es a cotizar). Si no hay nada cobrable, cae al cierre
@@ -217,12 +237,13 @@ async function finishOrder(env: Env, to: string, session: Session): Promise<void
   if (env.ORDER_MODE === "stripe") {
     const payable = session.cart.filter((i) => i.priceMXN !== null);
     if (payable.length > 0) {
-      const link = await createCheckoutLink(env, payable, to);
+      const link = await createCheckoutLink(env, payable, to, folio);
       if (link) {
+        await guardarPedido(env, folio, to, session.cart, "pendiente");
         await sendCtaUrl(
           env,
           to,
-          `${summary}\n\nToca el botón para pagar de forma segura.`,
+          `${summary}\n\n📄 Folio: *${folio}*\n\nToca el botón para pagar de forma segura.`,
           "Pagar ahora",
           link,
           "Pago procesado por Stripe",
@@ -230,7 +251,7 @@ async function finishOrder(env: Env, to: string, session: Session): Promise<void
         // El aviso al negocio va después de responderle al cliente: si el
         // aviso falla, el cliente ya recibió lo suyo. Cuando el pago entre,
         // el webhook de Stripe mandará el segundo aviso ("PAGADO").
-        await notifyBusiness(env, to, session, "pendiente de pago");
+        await notifyBusiness(env, to, session, "pendiente de pago", folio);
         await resetSession(env, to);
         return;
       }
@@ -242,12 +263,13 @@ async function finishOrder(env: Env, to: string, session: Session): Promise<void
     );
   }
 
+  await guardarPedido(env, folio, to, session.cart, "cotizacion");
   await sendText(
     env,
     to,
-    `${summary}\n\n✅ *¡Pedido recibido!* El equipo de Japi te confirmará por este mismo chat la entrega y la forma de pago.\n\nGracias por tu pedido 🧡 #pontejapi`,
+    `${summary}\n\n📄 Folio: *${folio}*\n\n✅ *¡Pedido recibido!* El equipo de Japi te confirmará por este mismo chat la entrega y la forma de pago.\n\nGracias por tu pedido 🧡 #pontejapi`,
   );
-  await notifyBusiness(env, to, session);
+  await notifyBusiness(env, to, session, "por confirmar", folio);
   await resetSession(env, to);
 }
 

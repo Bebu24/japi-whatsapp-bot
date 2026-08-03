@@ -8,6 +8,7 @@
 // Stripe. Por eso Stripe firma cada evento y aquí se verifica la firma
 // antes de creer una sola palabra del mensaje.
 
+import { marcarPagado } from "./db";
 import { notifyPaid } from "./notify";
 import type { Env } from "./types";
 import { sendText } from "./whatsapp";
@@ -47,12 +48,13 @@ export async function handleStripeWebhook(
     const telefono: string | undefined = meta.whatsapp;
     const pedido: string = meta.pedido ?? "";
     const total: string = meta.total ?? "";
+    const folio: string = meta.folio ?? "";
 
     if (telefono) {
       // Responder 200 de inmediato y mandar los mensajes en segundo plano:
       // si tardamos, Stripe reintenta y el cliente recibe todo duplicado.
       ctx.waitUntil(
-        confirmarPago(env, telefono, pedido, total).catch((err) =>
+        confirmarPago(env, telefono, pedido, total, folio).catch((err) =>
           console.error("error confirmando pago", err),
         ),
       );
@@ -69,7 +71,10 @@ async function confirmarPago(
   telefono: string,
   pedido: string,
   total: string,
+  folio: string,
 ): Promise<void> {
+  await marcarPagado(env, folio);
+
   const montoTexto = total
     ? new Intl.NumberFormat("es-MX", {
         style: "currency",
@@ -82,12 +87,13 @@ async function confirmarPago(
     env,
     telefono,
     `✅ *¡Pago confirmado!* Recibimos tu pago${montoTexto ? ` de ${montoTexto}` : ""}.\n\n` +
+      `${folio ? `📄 Folio: *${folio}*\n\n` : ""}` +
       `${pedido ? `🛒 ${pedido}\n\n` : ""}` +
       `Ya estamos preparando tu pedido. Te avisamos por aquí cuando esté listo.\n\n` +
       `Gracias por tu compra 🧡 #pontejapi`,
   );
 
-  await notifyPaid(env, telefono, pedido, montoTexto);
+  await notifyPaid(env, telefono, pedido, montoTexto, folio);
 }
 
 /**

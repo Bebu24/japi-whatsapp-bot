@@ -11,6 +11,7 @@ export async function createCheckoutLink(
   env: Env,
   cart: CartItem[],
   customerPhone: string,
+  folio: string,
 ): Promise<string | null> {
   if (!env.PUBLIC_BASE_URL) {
     console.error("PUBLIC_BASE_URL no está definida en wrangler.jsonc.");
@@ -55,6 +56,7 @@ export async function createCheckoutLink(
   const total = cart.reduce((suma, i) => suma + (i.priceMXN ?? 0) * i.qty, 0);
 
   params.set("metadata[whatsapp]", customerPhone);
+  params.set("metadata[folio]", folio);
   params.set("metadata[pedido]", resumen.slice(0, 500)); // límite de Stripe
   params.set("metadata[total]", String(total));
 

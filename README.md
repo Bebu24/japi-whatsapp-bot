@@ -1,4 +1,4 @@
-# Bot de pedidos por WhatsApp — Demo vendible (v0.6)
+# Bot de pedidos por WhatsApp — Demo vendible (v0.8)
 
 Bot de pedidos por WhatsApp: menú → catálogo → carrito → total → cierre
 (link de pago Stripe en modo test, o "pedido recibido" estilo funnel).
@@ -10,9 +10,9 @@ Bot de pedidos por WhatsApp: menú → catálogo → carrito → total → cierr
 > ⚠️ **Los precios son de demostración**, inventados y redondeados. El sitio
 > de Japi no publica precios. El bot los anuncia como tales en el chat.
 >
-> **Para adaptarlo a un cliente nuevo:** `src/catalog.ts` (productos y precios),
-> los textos de bienvenida y cierre en `src/flow.ts`, y las variables de
-> `wrangler.jsonc`. Nada más.
+> **Para adaptarlo a un cliente nuevo:** `src/site.ts` (marca y color),
+> `src/catalog.ts` (productos y precios), los textos de bienvenida y cierre
+> en `src/flow.ts`, y las variables de `wrangler.jsonc`.
 
 ---
 
@@ -77,6 +77,50 @@ propio Worker (`src/pages.ts`). Se configura con `PUBLIC_BASE_URL` en
 `wrangler.jsonc`. Al adaptar el sistema a un cliente, ahí se cambian el
 nombre y el color, o se apunta a una página de su sitio.
 
+## Registro de pedidos y panel (D1)
+
+Cada pedido recibe un **folio** (`JP-4K7M2X`) que aparece en el chat del
+cliente, en el aviso al negocio y en el panel. Los pedidos se guardan en
+**D1**, la base SQL de Cloudflare (plan gratuito).
+
+**Configurar:**
+1. Dashboard → **Storage & Databases → D1 → Create database**
+   (nombre: `japi-bot-pedidos`).
+2. Copiar el **Database ID**.
+3. En `wrangler.jsonc`, descomentar el bloque `d1_databases` y pegar el ID.
+4. Commit y push. **La tabla se crea sola** en el primer pedido; no hay que
+   correr SQL a mano.
+
+> D1 es **opcional**: si no se configura, el bot funciona igual y solo avisa
+> en los logs que no está guardando. Por eso el bloque viene comentado —
+> así el deploy nunca se rompe por un ID faltante.
+
+**El panel** vive en `/pedidos` y está protegido con usuario y contraseña
+del navegador. Crear dos secretos en el Worker: `ADMIN_USER` y
+`ADMIN_PASSWORD`. Sin ambos, la ruta se apaga y no sirve ningún dato.
+
+Muestra folio, fecha, cliente (con enlace directo a su chat), artículos con
+su personalización, total y estado: *Por cotizar · Pendiente de pago ·
+Pagado*. El estado pasa a Pagado solo cuando Stripe confirma.
+
+## El número del bot y la atención humana
+
+Un número registrado en la Cloud API **deja de funcionar en la app de
+WhatsApp del teléfono**. Eso obliga a elegir antes de vender:
+
+**a) Número dedicado al bot** (lo que se puede vender hoy). El negocio
+conserva su número de siempre en la app; el bot vive en uno nuevo.
+Poner el número humano en `HUMAN_WHATSAPP`: "Hablar con el negocio"
+muestra un botón que abre el chat con la persona, con mensaje ya escrito.
+
+**b) Coexistencia** (app + API en el mismo número, sincronizados). Es la
+solución buena, disponible en México. **Requiere ser Meta Tech Provider**:
+negocio verificado ante Meta, revisión de app aprobada, y construir el flujo
+de Embedded Signup. Con coexistencia se deja `HUMAN_WHATSAPP` vacío: el bot
+se calla y el dueño contesta desde su app, en el mismo chat.
+
+El código soporta ambos sin cambios: es una variable.
+
 ## Confirmación de pago (webhook de Stripe)
 
 Cuando el cliente paga, Stripe le avisa al Worker y el bot manda la
@@ -135,6 +179,8 @@ secretos se ponen en el dashboard → Worker → **Settings → Variables and Se
 | `WHATSAPP_TOKEN` | **Secret** | Token permanente del usuario del sistema (Business Manager) |
 | `STRIPE_SECRET_KEY` | **Secret** | Clave `sk_test_...` de Stripe (solo si `ORDER_MODE=stripe`) |
 | `STRIPE_WEBHOOK_SECRET` | **Secret** | Signing secret `whsec_...` del webhook de Stripe |
+| `ADMIN_USER` | **Secret** | Usuario del panel `/pedidos` |
+| `ADMIN_PASSWORD` | **Secret** | Contraseña del panel `/pedidos` |
 | `VERIFY_TOKEN` | **Secret** | Una palabra que TÚ inventas, p. ej. `japi-piloto-2026` |
 | `STRIPE_SECRET_KEY` | **Secret** | Solo si `ORDER_MODE=stripe`. Usar la clave **sk_test_...** |
 
@@ -177,6 +223,8 @@ escribe **hola** al número de prueba. Debe responder el menú con botones.
 ## Qué falta para "terminado"
 
 - **Datos de entrega**: dirección y fecha, después de pagar.
+- **Quitar el log del teléfono** en `src/index.ts` antes de tocar un cliente real.
+- **Mover los textos conversacionales** de `src/flow.ts` a `src/site.ts`.
 - **Fotos de producto** en el catálogo.
 - **Horarios de atención**: fuera de horario, avisar el tiempo de respuesta.
 - **WhatsApp Flows**: elegir producto + cantidad + personalización en un solo
@@ -184,6 +232,10 @@ escribe **hola** al número de prueba. Debe responder el menú con botones.
 
 ## Historial
 
+- **v0.8** — Registro de pedidos en D1 con folio; panel `/pedidos` protegido
+  con autenticación básica; `src/site.ts` con la identidad del negocio.
+- **v0.7** — Derivación a atención humana (`HUMAN_WHATSAPP`), compatible
+  tanto con número dedicado como con coexistencia.
 - **v0.6** — Webhook de Stripe con verificación de firma: confirmación de
   pago en el chat y aviso "Pedido PAGADO" al negocio. Circuito cerrado.
 - **v0.5** — Pago como botón (`cta_url`) en vez de enlace crudo; páginas de

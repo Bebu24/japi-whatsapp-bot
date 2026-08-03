@@ -4,7 +4,8 @@
 // - POST /webhook : Meta lo llama cada vez que alguien le escribe al bot.
 
 import { handleMessage, type Incoming } from "./flow";
-import { PAGINA_CANCELADO, PAGINA_GRACIAS } from "./pages";
+import { listarPedidos } from "./db";
+import { PAGINA_CANCELADO, PAGINA_GRACIAS, paginaPedidos } from "./pages";
 import { handleStripeWebhook } from "./stripe-webhook";
 export { Conversation } from "./conversation";
 import type { Env } from "./types";
@@ -17,6 +18,9 @@ export default {
     // Páginas de retorno del checkout de Stripe.
     if (url.pathname === "/gracias") return html(PAGINA_GRACIAS);
     if (url.pathname === "/cancelado") return html(PAGINA_CANCELADO);
+
+    // Panel de pedidos del negocio (protegido).
+    if (url.pathname === "/pedidos") return panelPedidos(request, env);
 
     // Webhook de Stripe (confirmación de pago).
     if (url.pathname === "/stripe-webhook") {
@@ -35,6 +39,56 @@ export default {
     return new Response("Method not allowed", { status: 405 });
   },
 } satisfies ExportedHandler<Env>;
+
+/**
+ * Panel de pedidos con autenticación básica del navegador.
+ * Si no hay credenciales configuradas, la ruta se apaga: nunca se sirven
+ * datos de clientes sin protección.
+ */
+async function panelPedidos(request: Request, env: Env): Promise<Response> {
+  if (!env.ADMIN_USER || !env.ADMIN_PASSWORD) {
+    return new Response("Panel no configurado (faltan ADMIN_USER/ADMIN_PASSWORD).", {
+      status: 503,
+    });
+  }
+
+  const cabecera = request.headers.get("authorization") ?? "";
+  if (!credencialesValidas(cabecera, env.ADMIN_USER, env.ADMIN_PASSWORD)) {
+    return new Response("Acceso restringido", {
+      status: 401,
+      headers: { "WWW-Authenticate": 'Basic realm="Pedidos", charset="UTF-8"' },
+    });
+  }
+
+  try {
+    const pedidos = await listarPedidos(env);
+    return html(paginaPedidos(pedidos, Boolean(env.DB)));
+  } catch (err) {
+    console.error("error listando pedidos", err);
+    return new Response("Error consultando pedidos", { status: 500 });
+  }
+}
+
+function credencialesValidas(cabecera: string, usuario: string, clave: string): boolean {
+  if (!cabecera.startsWith("Basic ")) return false;
+  let descifrado: string;
+  try {
+    descifrado = atob(cabecera.slice(6));
+  } catch {
+    return false;
+  }
+  const i = descifrado.indexOf(":");
+  if (i < 0) return false;
+  // Comparación en tiempo constante de ambos campos juntos.
+  return iguales(descifrado, `${usuario}:${clave}`);
+}
+
+function iguales(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
 
 function html(body: string): Response {
   return new Response(body, {

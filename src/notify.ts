@@ -27,6 +27,7 @@ export async function notifyPaid(
   customerPhone: string,
   pedido: string,
   montoTexto: string,
+  folio = "",
 ): Promise<void> {
   const destino = env.BUSINESS_WHATSAPP?.trim();
   if (!destino) return;
@@ -34,7 +35,7 @@ export async function notifyPaid(
   await sendText(
     env,
     destino,
-    `💰 *Pedido PAGADO*\n\nCliente: wa.me/${customerPhone}\n\n${pedido}\n\n` +
+    `💰 *Pedido PAGADO*${folio ? ` · ${folio}` : ""}\n\nCliente: wa.me/${customerPhone}\n\n${pedido}\n\n` +
       `*Cobrado: ${montoTexto || "ver Stripe"}*\n\n_Modo de prueba: no es dinero real._`,
   );
 }
@@ -44,6 +45,7 @@ export async function notifyBusiness(
   customerPhone: string,
   session: Session,
   estado: "pendiente de pago" | "por confirmar" = "por confirmar",
+  folio = "",
 ): Promise<void> {
   const destino = env.BUSINESS_WHATSAPP?.trim();
   if (!destino) return; // sin destino configurado: no se avisa a nadie
@@ -93,6 +95,6 @@ export async function notifyBusiness(
   await sendText(
     env,
     destino,
-    `🔔 *Pedido nuevo* (${estado})\n\nCliente: wa.me/${customerPhone}\n\n${lineas.join("\n")}\n\n*Total: ${totalTexto}*\n\n_Precios de demostración._`,
+    `🔔 *Pedido nuevo* (${estado})${folio ? `\n📄 Folio: ${folio}` : ""}\n\nCliente: wa.me/${customerPhone}\n\n${lineas.join("\n")}\n\n*Total: ${totalTexto}*\n\n_Precios de demostración._`,
   );
 }
