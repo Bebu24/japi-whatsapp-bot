@@ -28,9 +28,9 @@ export const SITE = {
   // Datos para pago por transferencia (los llena el cliente).
   // Si banco/clabe están vacíos, el bot no ofrece esta opción.
   transferencia: {
-    banco: "BBVA",
-    clabe: "424242424242424242",
-    titular: "Sergio Mora",
+    banco: "",
+    clabe: "",
+    titular: "",
   },
 } as const;
 
@@ -46,6 +46,17 @@ export const TEXTOS = {
 
   menuVerCatalogo: "Ver catálogo",
   menuHablar: "Hablar con Japi",
+
+  // Textos del formulario nativo (WhatsApp Flows)
+  flowEncabezado: "Catálogo Japi",
+  flowCuerpo:
+    "Elige tu producto, la cantidad y tu personalización en un solo paso 🍬",
+  flowBoton: "Armar pedido",
+  flowError:
+    "Hubo un problema al leer tu selección 😅 Intenta de nuevo, por favor.",
+  flowNotaIgnorada:
+    "Nota: ese producto no lleva personalización, así que no la incluimos. " +
+    "Si quieres algo personalizado, elige *Obleas personalizadas* o una caja de regalo 🧡",
 
   catalogoEncabezado:
     "Este es nuestro catálogo 🍬 Elige un producto para agregarlo a tu pedido:",

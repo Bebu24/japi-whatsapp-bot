@@ -11,16 +11,22 @@ import { SITE, TEXTOS } from "./site";
 import { getSession, resetSession, saveSession } from "./state";
 import { createCheckoutLink } from "./stripe";
 import type { Env, Session } from "./types";
-import { sendButtons, sendCtaUrl, sendList, sendText } from "./whatsapp";
+import { sendButtons, sendCtaUrl, sendFlow, sendList, sendText } from "./whatsapp";
 
 export interface Incoming {
   from: string;
   text?: string;
   replyId?: string;
+  /** Respuesta de un Flow (formulario nativo). */
+  flowData?: Record<string, unknown>;
 }
 
 export async function handleMessage(env: Env, msg: Incoming): Promise<void> {
   const session = await getSession(env, msg.from);
+
+  // Un Flow puede llegar en cualquier paso: se atiende primero.
+  if (msg.flowData) return handleFlowReply(env, msg.from, msg.flowData, session);
+
   const input = (msg.replyId ?? msg.text ?? "").trim();
   const lower = input.toLowerCase();
 
@@ -102,6 +108,31 @@ async function handleMenu(
 }
 
 async function sendCatalog(env: Env, to: string): Promise<void> {
+  // Con FLOW_ID configurado: formulario nativo (producto + cantidad +
+  // personalización en una sola pantalla). Sin él: lista interactiva.
+  if (env.FLOW_ID) {
+    return sendFlow(
+      env,
+      to,
+      TEXTOS.flowCuerpo + TEXTOS.catalogoNotaPrecios,
+      TEXTOS.flowBoton,
+      {
+        // El catálogo viaja aquí: el Flow publicado no lo lleva dentro.
+        productos: CATALOG.map((p) => ({
+          id: p.id,
+          title: p.shortName.slice(0, 30),
+          description:
+            p.priceMXN !== null ? formatMXN(p.priceMXN) : "Precio a consultar",
+        })),
+        cantidades: Array.from({ length: 10 }, (_, i) => ({
+          id: String(i + 1),
+          title: String(i + 1),
+        })),
+      },
+      TEXTOS.flowEncabezado,
+    );
+  }
+
   await sendList(
     env,
     to,
@@ -227,6 +258,45 @@ async function handlePayment(
   if (input === "pago-tarjeta") return cobrarConTarjeta(env, to, session);
   if (input === "pago-transferencia") return cobrarPorTransferencia(env, to, session);
   return preguntarMetodoPago(env, to, session);
+}
+
+/**
+ * Respuesta del formulario nativo: producto + cantidad + personalización
+ * llegan juntos, así que el artículo se agrega en un solo paso.
+ */
+async function handleFlowReply(
+  env: Env,
+  to: string,
+  datos: Record<string, unknown>,
+  session: Session,
+): Promise<void> {
+  const productId = typeof datos.producto === "string" ? datos.producto : "";
+  const product = findProduct(productId);
+  if (!product) {
+    console.error("Flow devolvió un producto desconocido:", productId);
+    await sendText(env, to, TEXTOS.flowError);
+    return sendCatalog(env, to);
+  }
+
+  const qty = parseQty(String(datos.cantidad ?? "")) ?? 1;
+  const nota =
+    typeof datos.personalizacion === "string" && datos.personalizacion.trim()
+      ? datos.personalizacion.trim()
+      : undefined;
+
+  // La personalización solo se guarda si el producto la admite: el campo
+  // del formulario es único para todos los productos.
+  addToCart(session, product.id, product.name, qty, product.customizable ? nota : undefined);
+  session.step = "CART";
+  await saveSession(env, to, session);
+
+  // Si escribió personalización en un producto que no la lleva, se avisa
+  // en vez de ignorarlo en silencio.
+  if (nota && !product.customizable) {
+    await sendText(env, to, TEXTOS.flowNotaIgnorada);
+  }
+
+  return askCartNext(env, to, session);
 }
 
 // ---------- Cierre del pedido ----------

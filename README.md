@@ -1,4 +1,4 @@
-# Bot de pedidos por WhatsApp — Demo vendible (v0.9)
+# Bot de pedidos por WhatsApp — Demo vendible (v1.0)
 
 Bot de pedidos por WhatsApp: menú → catálogo → carrito → total → cierre
 (link de pago Stripe en modo test, o "pedido recibido" estilo funnel).
@@ -78,6 +78,44 @@ Después de pagar, el cliente vuelve a `/gracias`, una página que sirve el
 propio Worker (`src/pages.ts`). Se configura con `PUBLIC_BASE_URL` en
 `wrangler.jsonc`. Al adaptar el sistema a un cliente, ahí se cambian el
 nombre y el color, o se apunta a una página de su sitio.
+
+## Formulario nativo (WhatsApp Flows)
+
+Con un Flow, el cliente elige **producto, cantidad y personalización en una
+sola pantalla** dentro de WhatsApp, en vez de tres mensajes seguidos.
+
+**El catálogo NO se escribe dentro del Flow.** Viaja en el mensaje
+(`flow_action_payload`), así que `src/catalog.ts` sigue siendo la única
+fuente de verdad: agregar un producto es editar una línea, como siempre.
+
+**Crear el Flow (una vez por cliente):**
+
+1. Panel de Meta → **WhatsApp Manager → Cuenta → Flujos (Flows)** →
+   **Crear flujo** → nombre `pedido` → categoría **Otro** → crear desde cero.
+2. En el editor, cambiar a la vista de **JSON** y pegar el contenido de
+   `flow.json` (está en la raíz de este repo).
+3. **Guardar.** Si el editor se queja de la versión (`"version": "5.1"`),
+   cambiarla por la que ofrezca el propio editor: Meta va publicando
+   versiones nuevas y el validador indica cuál acepta.
+4. Usar **Vista previa** para ver el formulario. Los datos de ejemplo que se
+   muestran vienen de los bloques `__example__` del JSON; en producción los
+   sustituye el catálogo real.
+5. Copiar el **ID del flujo** y ponerlo en `FLOW_ID` en `wrangler.jsonc`.
+
+**Probar antes de publicar:** con `"FLOW_MODE": "draft"` se puede enviar el
+Flow sin publicarlo, solo para pruebas. Al terminar, publicar el Flow en el
+panel y cambiar a `"FLOW_MODE": "published"`.
+
+> Un Flow publicado **ya no se puede modificar**: cambios mayores requieren
+> crear otro. Por eso conviene dejarlo bien en modo borrador.
+
+> Si `FLOW_ID` está vacío, el bot usa la lista interactiva de siempre. Todo
+> funciona igual, solo con más mensajes — es el respaldo si un Flow falla.
+
+**Limitación conocida:** el campo de personalización aparece siempre, para
+todos los productos. Si el cliente lo llena en un producto que no la admite,
+el bot lo avisa en el chat en vez de ignorarlo. Ocultarlo según el producto
+requeriría un Flow con endpoint cifrado (RSA), bastante más complejo.
 
 ## Fotos de producto
 
@@ -281,8 +319,6 @@ escribe **hola** al número de prueba. Debe responder el menú con botones.
 
 **Mejoras pendientes:**
 - **Datos de entrega**: dirección y fecha, después de pagar.
-- **WhatsApp Flows**: producto + cantidad + personalización en un solo
-  formulario nativo, en vez de mensajes sucesivos.
 - **Mensajes con foto o audio**: hoy el bot los trata como vacíos y repite el
   menú. En obleas personalizadas, mandar una imagen de referencia es probable.
 - **Alerta de caída**: si el token expira, nadie se entera hasta que un
@@ -290,6 +326,9 @@ escribe **hola** al número de prueba. Debe responder el menú con botones.
 
 ## Historial
 
+- **v1.0** — Formulario nativo con WhatsApp Flows: producto, cantidad y
+  personalización en una sola pantalla, con el catálogo alimentado desde el
+  código. Respaldo automático a lista interactiva si no hay `FLOW_ID`.
 - **v0.9** — Fotos de producto; horario de atención; pago por transferencia
   y confirmación manual desde el panel; todos los textos movidos a
   `src/site.ts`; eliminado el log del teléfono del cliente.

@@ -203,6 +203,16 @@ function extractMessage(body: unknown): (Incoming & { messageId?: string }) | nu
       const i = m.interactive;
       if (i?.type === "button_reply") return { ...base, replyId: i.button_reply?.id };
       if (i?.type === "list_reply") return { ...base, replyId: i.list_reply?.id };
+      // Respuesta de un Flow: el formulario llega como JSON en texto.
+      if (i?.type === "nfm_reply") {
+        try {
+          const datos = JSON.parse(i.nfm_reply?.response_json ?? "{}");
+          return { ...base, flowData: datos };
+        } catch {
+          console.error("nfm_reply con JSON inválido");
+          return { ...base, text: "" };
+        }
+      }
     }
     // Otros tipos (audio, imagen, sticker…): responder con ayuda genérica.
     return { ...base, text: "" };

@@ -18,6 +18,11 @@ export interface Env {
   // después de pagar: PUBLIC_BASE_URL/gracias o /cancelado.
   PUBLIC_BASE_URL?: string;
 
+  // ID del Flow publicado en el panel de Meta. Si está vacío, el bot usa
+  // la lista interactiva de siempre (funciona igual, con más mensajes).
+  FLOW_ID?: string;
+  FLOW_MODE?: "draft" | "published"; // "draft" para probar sin publicar
+
   // Número humano al que se deriva "Hablar con [negocio]" (52XXXXXXXXXX).
   // Necesario mientras el bot viva en un número dedicado: el dueño no puede
   // usar la app en el número del bot, así que el cliente se cambia de chat.

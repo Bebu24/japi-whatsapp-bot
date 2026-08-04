@@ -121,6 +121,48 @@ export function sendList(
 }
 
 /**
+ * Mensaje con Flow: abre un formulario nativo dentro de WhatsApp.
+ * Los datos dinámicos (catálogo, cantidades) viajan en flow_action_payload,
+ * así el Flow publicado no lleva productos escritos dentro: la fuente de
+ * verdad sigue siendo src/catalog.ts.
+ */
+export function sendFlow(
+  env: Env,
+  to: string,
+  body: string,
+  ctaLabel: string,
+  datos: Record<string, unknown>,
+  header?: string,
+) {
+  return send(env, "flow", {
+    to,
+    type: "interactive",
+    interactive: {
+      type: "flow",
+      ...(header ? { header: { type: "text", text: header } } : {}),
+      body: { text: body },
+      action: {
+        name: "flow",
+        parameters: {
+          flow_message_version: "3",
+          // Identifica la conversación al recibir la respuesta.
+          flow_token: `${to}-${Date.now()}`,
+          flow_id: env.FLOW_ID,
+          // "draft" permite probar antes de publicar el Flow.
+          mode: env.FLOW_MODE ?? "published",
+          flow_cta: ctaLabel.slice(0, 20),
+          flow_action: "navigate",
+          flow_action_payload: {
+            screen: "PEDIDO",
+            data: datos,
+          },
+        },
+      },
+    },
+  });
+}
+
+/**
  * Mensaje con botón de enlace (Call-To-Action URL).
  * Meta mapea la URL a un botón, así el cliente no ve el enlace crudo
  * —que en el caso de Stripe es larguísimo y da desconfianza—.

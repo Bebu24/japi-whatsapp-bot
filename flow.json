@@ -1,0 +1,94 @@
+{
+  "version": "5.1",
+  "screens": [
+    {
+      "id": "PEDIDO",
+      "title": "Arma tu pedido",
+      "terminal": true,
+      "data": {
+        "productos": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "title": { "type": "string" },
+              "description": { "type": "string" }
+            }
+          },
+          "__example__": [
+            {
+              "id": "gomitas-de-sabores",
+              "title": "Gomitas de sabores",
+              "description": "$65"
+            },
+            {
+              "id": "obleas-personalizadas",
+              "title": "Obleas personalizadas",
+              "description": "$180"
+            }
+          ]
+        },
+        "cantidades": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "title": { "type": "string" }
+            }
+          },
+          "__example__": [
+            { "id": "1", "title": "1" },
+            { "id": "2", "title": "2" }
+          ]
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "Form",
+            "name": "formulario",
+            "children": [
+              {
+                "type": "Dropdown",
+                "name": "producto",
+                "label": "Producto",
+                "required": true,
+                "data-source": "${data.productos}"
+              },
+              {
+                "type": "Dropdown",
+                "name": "cantidad",
+                "label": "Cantidad",
+                "required": true,
+                "data-source": "${data.cantidades}"
+              },
+              {
+                "type": "TextInput",
+                "name": "personalizacion",
+                "label": "Mensaje o nombre",
+                "required": false,
+                "helper-text": "Solo si el producto es personalizable",
+                "input-type": "text"
+              },
+              {
+                "type": "Footer",
+                "label": "Agregar al pedido",
+                "on-click-action": {
+                  "name": "complete",
+                  "payload": {
+                    "producto": "${form.producto}",
+                    "cantidad": "${form.cantidad}",
+                    "personalizacion": "${form.personalizacion}"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

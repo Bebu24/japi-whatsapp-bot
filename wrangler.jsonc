@@ -54,6 +54,11 @@
     // "whatsapp" = el pedido cierra con "el negocio te confirma".
     "ORDER_MODE": "stripe",
 
+    // Formulario nativo (WhatsApp Flows). Vacío = lista interactiva normal.
+    // El FLOW_ID se obtiene al crear el Flow en el panel de Meta (ver README).
+    "FLOW_ID": "",
+    "FLOW_MODE": "draft",
+
     // Número humano para "Hablar con el negocio" (formato 52XXXXXXXXXX).
     // Vacío = el equipo contesta en este mismo chat (escenario coexistencia).
     "HUMAN_WHATSAPP": "",
