@@ -28,9 +28,9 @@ export const SITE = {
   // Datos para pago por transferencia (los llena el cliente).
   // Si banco/clabe están vacíos, el bot no ofrece esta opción.
   transferencia: {
-    banco: "",
-    clabe: "",
-    titular: "",
+    banco: "BBVA",
+    clabe: "424242424242424242",
+    titular: "Sergio Mora",
   },
 } as const;
 
