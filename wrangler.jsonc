@@ -4,6 +4,12 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-07-01",
 
+  // Fotos de producto servidas desde /products/*.jpg. Las rutas que no
+  // corresponden a un archivo (webhook, /pedidos…) las atiende el Worker.
+  "assets": {
+    "directory": "./public"
+  },
+
   // Memoria de las conversaciones: un Durable Object por número de teléfono.
   "durable_objects": {
     "bindings": [

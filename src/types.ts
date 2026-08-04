@@ -53,6 +53,7 @@ export type Step =
   | "QTY" // eligió producto, falta cantidad
   | "CUSTOM" // producto personalizable: falta el texto/ocasión
   | "CART" // tiene pedido, decide agregar más o finalizar
+  | "PAYMENT" // eligiendo método de pago
   | "HUMAN"; // pidió hablar con una persona: el bot se calla
 
 export interface CartItem {

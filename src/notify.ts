@@ -11,6 +11,7 @@
 //    bot en las últimas 24 h. Sirve para probar rápido, no para producción.
 
 import { formatMXN } from "./catalog";
+import { TEXTOS } from "./site";
 import type { Env, Session } from "./types";
 import { sendTemplate, sendText } from "./whatsapp";
 
@@ -96,5 +97,24 @@ export async function notifyBusiness(
     env,
     destino,
     `🔔 *Pedido nuevo* (${estado})${folio ? `\n📄 Folio: ${folio}` : ""}\n\nCliente: wa.me/${customerPhone}\n\n${lineas.join("\n")}\n\n*Total: ${totalTexto}*\n\n_Precios de demostración._`,
+  );
+}
+
+
+/**
+ * Confirmación de pago hecha a mano desde el panel (transferencia, CoDi,
+ * efectivo). Devuelve false si no se pudo avisar al cliente.
+ */
+export async function confirmarPagoManual(
+  env: Env,
+  telefonoCliente: string,
+  folio: string,
+  total: number,
+): Promise<void> {
+  await sendText(
+    env,
+    telefonoCliente,
+    `✅ *¡Pago confirmado!* Recibimos tu pago de ${formatMXN(total)}.\n\n` +
+      `📄 Folio: *${folio}*\n\n${TEXTOS.pagoConfirmado}`,
   );
 }

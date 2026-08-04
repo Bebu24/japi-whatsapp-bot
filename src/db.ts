@@ -98,6 +98,21 @@ export async function marcarPagado(env: Env, folio: string): Promise<void> {
   }
 }
 
+export async function obtenerPedido(
+  env: Env,
+  folio: string,
+): Promise<Pedido | null> {
+  if (!env.DB) return null;
+  await prepararEsquema(env.DB);
+  const fila = await env.DB.prepare(
+    `SELECT folio, creado_en, telefono, articulos, total, estado
+     FROM pedidos WHERE folio = ?`,
+  )
+    .bind(folio)
+    .first<Pedido>();
+  return fila ?? null;
+}
+
 export async function listarPedidos(env: Env, limite = 100): Promise<Pedido[]> {
   if (!env.DB) return [];
   await prepararEsquema(env.DB);

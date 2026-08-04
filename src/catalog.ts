@@ -25,8 +25,11 @@ export interface Product {
   name: string; // nombre completo (resumen del pedido)
   shortName: string; // ≤ 24 caracteres (fila de la lista)
   description: string; // ≤ 72 caracteres (fila de la lista)
-  priceMXN: number | null; // null = precio a cotizar (todo Japi hoy)
+  priceMXN: number | null; // null = precio a cotizar
   customizable: boolean; // true → el bot pide el texto/ocasión
+  // Archivo en public/products/ (JPEG o PNG: WhatsApp no acepta WebP).
+  // Si se omite, el producto se muestra sin foto — no se inventa ninguna.
+  imagen?: string;
 }
 
 export const CATALOG: Product[] = [
@@ -37,6 +40,7 @@ export const CATALOG: Product[] = [
     description: "Díselo con obleas: personalizamos cada una con tu mensaje.",
     priceMXN: 180,
     customizable: true,
+    imagen: "obleas-personalizadas.jpg",
   },
   {
     id: "gomitas-de-sabores",
@@ -45,6 +49,7 @@ export const CATALOG: Product[] = [
     description: "Toronja, guanábana, maracuyá, menta-limón, rompope y más.",
     priceMXN: 65,
     customizable: false,
+    imagen: "gomitas-de-sabores.jpg",
   },
   {
     id: "churritos-de-sabores",
@@ -53,6 +58,7 @@ export const CATALOG: Product[] = [
     description: "Sal y limón, nopal, quesito, chipotle y habanero.",
     priceMXN: 55,
     customizable: false,
+    imagen: "churritos-de-sabores.jpg",
   },
   {
     id: "galletas-de-chocolate",
@@ -61,6 +67,7 @@ export const CATALOG: Product[] = [
     description: "Galletas artesanales cubiertas de chispas de chocolate.",
     priceMXN: 75,
     customizable: false,
+    imagen: "galletas-de-chocolate.jpg",
   },
   {
     id: "canasta-de-regalo",
@@ -69,6 +76,7 @@ export const CATALOG: Product[] = [
     description: "Surtido de dulces artesanales con oblea personalizada.",
     priceMXN: 450,
     customizable: true,
+    imagen: "canasta-de-regalo.jpg",
   },
   {
     id: "caja-de-regalo",
@@ -77,6 +85,7 @@ export const CATALOG: Product[] = [
     description: "Caja temática con surtido de dulces y obleas personalizadas.",
     priceMXN: 380,
     customizable: true,
+    imagen: "caja-de-regalo.jpg",
   },
   {
     id: "lata-de-regalo",
@@ -93,6 +102,7 @@ export const CATALOG: Product[] = [
     description: "Obleas artesanales con orilla de amaranto.",
     priceMXN: 150,
     customizable: false,
+    imagen: "temporada-fiestas-patrias.jpg",
   },
   {
     id: "obleas-temporada-de-muertos",
@@ -101,6 +111,7 @@ export const CATALOG: Product[] = [
     description: "Decoradas de Día de Muertos, personalizables con nombre.",
     priceMXN: 160,
     customizable: true,
+    imagen: "obleas-temporada-de-muertos.jpg",
   },
   {
     id: "obleas-temporada-halloween",
@@ -109,8 +120,15 @@ export const CATALOG: Product[] = [
     description: "Obleas de chocolate decoradas con telaraña, edición Halloween.",
     priceMXN: 150,
     customizable: false,
+    imagen: "obleas-temporada-halloween.jpg",
   },
 ];
+
+/** URL pública de la foto, o null si el producto no tiene. */
+export function imagenUrl(base: string | undefined, p: Product): string | null {
+  if (!p.imagen || !base) return null;
+  return `${base.replace(/\/$/, "")}/products/${p.imagen}`;
+}
 
 export function findProduct(id: string): Product | undefined {
   return CATALOG.find((p) => p.id === id);

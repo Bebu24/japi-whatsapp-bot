@@ -1,13 +1,13 @@
 // El cerebro del bot: recibe "qué dijo el cliente" + "en qué paso iba",
 // decide qué contestar y cuál es el paso siguiente.
 //
-// Flujo Japi: menú → catálogo (lista de 10) → cantidad →
-// (si es personalizable: texto/ocasión) → pedido → finalizar →
-// "Japi te cotiza por este chat". Sin precios ni cobro en línea.
+// Todos los textos viven en src/site.ts (TEXTOS). Aquí solo hay lógica.
 
-import { CATALOG, findProduct, formatMXN } from "./catalog";
+import { CATALOG, findProduct, formatMXN, imagenUrl } from "./catalog";
 import { guardarPedido, nuevoFolio } from "./db";
+import { estaAbierto, proximaApertura } from "./hours";
 import { notifyBusiness } from "./notify";
+import { SITE, TEXTOS } from "./site";
 import { getSession, resetSession, saveSession } from "./state";
 import { createCheckoutLink } from "./stripe";
 import type { Env, Session } from "./types";
@@ -24,7 +24,7 @@ export async function handleMessage(env: Env, msg: Incoming): Promise<void> {
   const input = (msg.replyId ?? msg.text ?? "").trim();
   const lower = input.toLowerCase();
 
-  // Comandos globales — PERO no durante la captura de personalización,
+  // Comandos globales — pero NO durante la captura de personalización,
   // porque "hola" podría ser parte del mensaje que quieren en su oblea.
   if (
     session.step !== "CUSTOM" &&
@@ -36,8 +36,7 @@ export async function handleMessage(env: Env, msg: Incoming): Promise<void> {
 
   switch (session.step) {
     case "HUMAN":
-      // Una persona de Japi está atendiendo: el bot no interrumpe.
-      // El cliente sale escribiendo "menú" (comando global, arriba).
+      // Una persona del negocio está atendiendo: el bot no interrumpe.
       return;
     case "MENU":
       return handleMenu(env, msg.from, input, session);
@@ -49,21 +48,23 @@ export async function handleMessage(env: Env, msg: Incoming): Promise<void> {
       return handleCustom(env, msg.from, input, session);
     case "CART":
       return handleCart(env, msg.from, input, session);
+    case "PAYMENT":
+      return handlePayment(env, msg.from, input, session);
   }
 }
 
 // ---------- Pasos ----------
 
 async function sendWelcome(env: Env, to: string): Promise<void> {
-  await sendButtons(
-    env,
-    to,
-    "¡Hola! 🧡 Bienvenido a *Japi — Obleas y dulces tradicionales*.\n\nObleas personalizadas, gomitas, churritos, galletas y cajas de regalo, hechos de manera artesanal. *Díselo con obleas* ✨ #diloconobleas\n\n¿Qué te gustaría hacer?",
-    [
-      { id: "ver-catalogo", title: "Ver catálogo" },
-      { id: "hablar", title: "Hablar con Japi" },
-    ],
-  );
+  // Fuera de horario se avisa, pero se sigue tomando el pedido.
+  const aviso = estaAbierto()
+    ? ""
+    : `\n\n${TEXTOS.fueraDeHorario} ${proximaApertura()}.`;
+
+  await sendButtons(env, to, TEXTOS.bienvenida + aviso, [
+    { id: "ver-catalogo", title: TEXTOS.menuVerCatalogo },
+    { id: "hablar", title: TEXTOS.menuHablar },
+  ]);
   await saveSession(env, to, { step: "MENU", cart: [], updatedAt: 0 });
 }
 
@@ -84,26 +85,18 @@ async function handleMenu(
 
     const humano = env.HUMAN_WHATSAPP?.trim();
     if (humano) {
-      // Número dedicado: el dueño no puede contestar aquí, así que se
-      // deriva al chat humano con un mensaje ya escrito.
-      const saludo = encodeURIComponent(
-        "¡Hola Japi! Vengo del catálogo de WhatsApp y quiero preguntarles algo:",
-      );
+      // Número dedicado: el dueño no puede contestar aquí, se deriva.
+      const saludo = encodeURIComponent(TEXTOS.atencionHumanaSaludo);
       return sendCtaUrl(
         env,
         to,
-        "¡Claro! 💬 Toca el botón y te atiende una persona del equipo de Japi.\n\nEscribe *menú* aquí cuando quieras volver al catálogo.",
-        "Escribir a Japi",
+        TEXTOS.atencionHumanaDerivada,
+        TEXTOS.atencionHumanaBoton,
         `https://wa.me/${humano}?text=${saludo}`,
       );
     }
-
-    // Coexistencia: el equipo contesta en este mismo chat desde la app.
-    return sendText(
-      env,
-      to,
-      "¡Claro! Cuéntanos qué necesitas y el equipo de Japi te responde en breve por este mismo chat. 💬\n\nEscribe *menú* cuando quieras volver al catálogo.",
-    );
+    // Coexistencia: el equipo contesta en este mismo chat.
+    return sendText(env, to, TEXTOS.atencionHumana);
   }
   return sendWelcome(env, to);
 }
@@ -112,12 +105,15 @@ async function sendCatalog(env: Env, to: string): Promise<void> {
   await sendList(
     env,
     to,
-    "Este es nuestro catálogo 🍬 Elige un producto para agregarlo a tu pedido:\n\n_Precios de demostración._",
-    "Ver productos",
+    TEXTOS.catalogoEncabezado + TEXTOS.catalogoNotaPrecios,
+    TEXTOS.catalogoBoton,
     CATALOG.map((p) => ({
       id: p.id,
       title: p.shortName.slice(0, 24),
-      description: p.description.slice(0, 72),
+      description: (p.priceMXN !== null
+        ? `${formatMXN(p.priceMXN)} — ${p.description}`
+        : p.description
+      ).slice(0, 72),
     })),
   );
 }
@@ -136,15 +132,20 @@ async function handleBrowsing(
   session.pendingProductId = product.id;
   session.step = "QTY";
   await saveSession(env, to, session);
+
+  const precio =
+    product.priceMXN !== null ? `\nPrecio: ${formatMXN(product.priceMXN)}` : "";
+
   return sendButtons(
     env,
     to,
-    `*${product.name}*\n${product.description}\n\n¿Cuántos quieres? Toca una opción o escribe el número.`,
+    `*${product.name}*\n${product.description}${precio}\n\n${TEXTOS.pedirCantidad}`,
     [
       { id: "qty-1", title: "1" },
       { id: "qty-2", title: "2" },
       { id: "qty-3", title: "3" },
     ],
+    imagenUrl(env.PUBLIC_BASE_URL, product),
   );
 }
 
@@ -160,19 +161,16 @@ async function handleQty(
     : undefined;
 
   if (!product) return sendWelcome(env, to);
-  if (!qty) {
-    return sendText(env, to, "No entendí la cantidad 😅 Escribe solo el número, por ejemplo: 2");
-  }
+  if (!qty) return sendText(env, to, TEXTOS.cantidadInvalida);
 
   if (product.customizable) {
-    // Falta la personalización antes de agregar al pedido.
     session.pendingQty = qty;
     session.step = "CUSTOM";
     await saveSession(env, to, session);
     return sendText(
       env,
       to,
-      `¡Va! ${qty} × *${product.name}* ✏️\n\nCuéntanos la personalización: ¿qué mensaje o nombre quieres, y para qué ocasión es? (cumpleaños, boda, graduación...)`,
+      `¡Va! ${qty} × *${product.name}* ✏️\n\n${TEXTOS.pedirPersonalizacion}`,
     );
   }
 
@@ -194,13 +192,7 @@ async function handleCustom(
   const qty = session.pendingQty ?? 1;
 
   if (!product) return sendWelcome(env, to);
-  if (!input) {
-    return sendText(
-      env,
-      to,
-      "Escríbenos el mensaje o nombre para tu personalización, por favor ✏️",
-    );
-  }
+  if (!input) return sendText(env, to, TEXTOS.personalizacionVacia);
 
   addToCart(session, product.id, product.name, qty, input);
   session.pendingProductId = undefined;
@@ -221,53 +213,105 @@ async function handleCart(
     await saveSession(env, to, session);
     return sendCatalog(env, to);
   }
-  if (input === "finalizar") {
-    return finishOrder(env, to, session);
-  }
+  if (input === "finalizar") return finishOrder(env, to, session);
   return askCartNext(env, to, session);
 }
 
-async function finishOrder(env: Env, to: string, session: Session): Promise<void> {
-  const summary = cartSummary(session);
-  const folio = nuevoFolio();
+/** Elección de método de pago (solo si hay más de una opción disponible). */
+async function handlePayment(
+  env: Env,
+  to: string,
+  input: string,
+  session: Session,
+): Promise<void> {
+  if (input === "pago-tarjeta") return cobrarConTarjeta(env, to, session);
+  if (input === "pago-transferencia") return cobrarPorTransferencia(env, to, session);
+  return preguntarMetodoPago(env, to, session);
+}
 
-  // Modo stripe solo aplica si hay artículos con precio (no es el caso de
-  // Japi hoy: todo es a cotizar). Si no hay nada cobrable, cae al cierre
-  // de cotización por chat.
-  if (env.ORDER_MODE === "stripe") {
-    const payable = session.cart.filter((i) => i.priceMXN !== null);
-    if (payable.length > 0) {
-      const link = await createCheckoutLink(env, payable, to, folio);
-      if (link) {
-        await guardarPedido(env, folio, to, session.cart, "pendiente");
-        await sendCtaUrl(
-          env,
-          to,
-          `${summary}\n\n📄 Folio: *${folio}*\n\nToca el botón para pagar de forma segura.`,
-          "Pagar ahora",
-          link,
-          "Pago procesado por Stripe",
-        );
-        // El aviso al negocio va después de responderle al cliente: si el
-        // aviso falla, el cliente ya recibió lo suyo. Cuando el pago entre,
-        // el webhook de Stripe mandará el segundo aviso ("PAGADO").
-        await notifyBusiness(env, to, session, "pendiente de pago", folio);
-        await resetSession(env, to);
-        return;
-      }
-    }
-    console.warn(
-      payable.length === 0
-        ? "ORDER_MODE=stripe pero ningún artículo tiene precio; cierre por chat."
-        : "ORDER_MODE=stripe pero no se pudo generar el link (ver error de Stripe arriba); cierre por chat.",
-    );
+// ---------- Cierre del pedido ----------
+
+async function finishOrder(env: Env, to: string, session: Session): Promise<void> {
+  const conTarjeta = env.ORDER_MODE === "stripe" && Boolean(env.STRIPE_SECRET_KEY);
+  const conTransferencia = Boolean(SITE.transferencia.clabe);
+  const cobrable = session.cart.some((i) => i.priceMXN !== null);
+
+  if (!cobrable) return cerrarSinCobro(env, to, session);
+
+  if (conTarjeta && conTransferencia) {
+    session.step = "PAYMENT";
+    await saveSession(env, to, session);
+    return preguntarMetodoPago(env, to, session);
+  }
+  if (conTarjeta) return cobrarConTarjeta(env, to, session);
+  if (conTransferencia) return cobrarPorTransferencia(env, to, session);
+  return cerrarSinCobro(env, to, session);
+}
+
+function preguntarMetodoPago(env: Env, to: string, session: Session) {
+  return sendButtons(env, to, `${cartSummary(session)}\n\n${TEXTOS.elegirMetodoPago}`, [
+    { id: "pago-tarjeta", title: TEXTOS.metodoTarjeta },
+    { id: "pago-transferencia", title: TEXTOS.metodoTransferencia },
+  ]);
+}
+
+async function cobrarConTarjeta(env: Env, to: string, session: Session): Promise<void> {
+  const folio = nuevoFolio();
+  const payable = session.cart.filter((i) => i.priceMXN !== null);
+  const link = await createCheckoutLink(env, payable, to, folio);
+
+  if (!link) {
+    console.warn("No se pudo generar el link de pago; cerrando sin cobro.");
+    return cerrarSinCobro(env, to, session);
   }
 
+  await guardarPedido(env, folio, to, session.cart, "pendiente");
+  await sendCtaUrl(
+    env,
+    to,
+    `${cartSummary(session)}\n\n📄 Folio: *${folio}*\n\n${TEXTOS.pagarInstruccion}`,
+    TEXTOS.pagarBoton,
+    link,
+    TEXTOS.pagarPie,
+  );
+  await notifyBusiness(env, to, session, "pendiente de pago", folio);
+  await resetSession(env, to);
+}
+
+async function cobrarPorTransferencia(
+  env: Env,
+  to: string,
+  session: Session,
+): Promise<void> {
+  const folio = nuevoFolio();
+  const total = totalPedido(session);
+  const { banco, clabe, titular } = SITE.transferencia;
+
+  await guardarPedido(env, folio, to, session.cart, "pendiente");
+  await sendText(
+    env,
+    to,
+    `${cartSummary(session)}\n\n📄 Folio: *${folio}*\n\n` +
+      `🏦 *Datos para tu transferencia*\n` +
+      `Banco: ${banco}\n` +
+      `CLABE: ${clabe}\n` +
+      (titular ? `A nombre de: ${titular}\n` : "") +
+      `Monto: *${formatMXN(total)}*\n` +
+      `Concepto: *${folio}*\n\n` +
+      `Cuando hagas la transferencia, mándanos el comprobante por aquí y ` +
+      `confirmamos tu pedido. 🧡`,
+  );
+  await notifyBusiness(env, to, session, "pendiente de pago", folio);
+  await resetSession(env, to);
+}
+
+async function cerrarSinCobro(env: Env, to: string, session: Session): Promise<void> {
+  const folio = nuevoFolio();
   await guardarPedido(env, folio, to, session.cart, "cotizacion");
   await sendText(
     env,
     to,
-    `${summary}\n\n📄 Folio: *${folio}*\n\n✅ *¡Pedido recibido!* El equipo de Japi te confirmará por este mismo chat la entrega y la forma de pago.\n\nGracias por tu pedido 🧡 #pontejapi`,
+    `${cartSummary(session)}\n\n📄 Folio: *${folio}*\n\n${TEXTOS.pedidoRecibido}`,
   );
   await notifyBusiness(env, to, session, "por confirmar", folio);
   await resetSession(env, to);
@@ -283,8 +327,7 @@ function addToCart(
   note?: string,
 ): void {
   const product = findProduct(productId);
-  // Los personalizados con nota distinta son líneas separadas a propósito
-  // (dos obleas con mensajes diferentes no se deben fusionar).
+  // Dos personalizaciones distintas del mismo producto son líneas separadas.
   const existing = session.cart.find(
     (i) => i.productId === productId && i.note === note,
   );
@@ -300,24 +343,25 @@ function addToCart(
 }
 
 function askCartNext(env: Env, to: string, session: Session) {
-  return sendButtons(env, to, cartSummary(session) + "\n\n¿Agregamos algo más?", [
-    { id: "agregar-mas", title: "Agregar más" },
-    { id: "finalizar", title: "Finalizar pedido" },
+  return sendButtons(env, to, `${cartSummary(session)}\n\n${TEXTOS.carritoPregunta}`, [
+    { id: "agregar-mas", title: TEXTOS.carritoAgregar },
+    { id: "finalizar", title: TEXTOS.carritoFinalizar },
   ]);
+}
+
+function totalPedido(session: Session): number {
+  return session.cart.reduce((suma, i) => suma + (i.priceMXN ?? 0) * i.qty, 0);
 }
 
 function cartSummary(session: Session): string {
   const lines = session.cart.map((i) => {
-    const price =
-      i.priceMXN !== null ? ` — ${formatMXN(i.qty * i.priceMXN)}` : "";
-    const note = i.note ? `\n   ✏️ "${i.note}"` : "";
-    return `• ${i.qty} × ${i.name}${price}${note}`;
+    const precio = i.priceMXN !== null ? ` — ${formatMXN(i.qty * i.priceMXN)}` : "";
+    const nota = i.note ? `\n   ✏️ "${i.note}"` : "";
+    return `• ${i.qty} × ${i.name}${precio}${nota}`;
   });
-  const total = session.cart.reduce(
-    (suma, i) => suma + (i.priceMXN ?? 0) * i.qty,
-    0,
-  );
-  const pie = total > 0 ? `\n\n*Total: ${formatMXN(total)}* _(precios de demostración)_` : "";
+  const total = totalPedido(session);
+  const pie =
+    total > 0 ? `\n\n*Total: ${formatMXN(total)}* _(precios de demostración)_` : "";
   return `🛒 *Tu pedido:*\n${lines.join("\n")}${pie}`;
 }
 

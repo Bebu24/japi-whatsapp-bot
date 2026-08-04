@@ -110,12 +110,24 @@ export function paginaPedidos(pedidos: Pedido[], hayDB: boolean): string {
       });
       const tel = escapar(p.telefono);
 
+      // Solo se puede confirmar manualmente lo que aún no está pagado.
+      // Sirve para transferencia, CoDi o efectivo: el dueño ve el depósito
+      // y toca el botón; el cliente recibe la confirmación en su chat.
+      const accion =
+        p.estado === "pagado"
+          ? '<span class="tenue">—</span>'
+          : `<form method="POST" action="/pedidos/confirmar" onsubmit="return confirm('¿Confirmar que el pedido ${escapar(p.folio)} ya fue pagado? Se le avisará al cliente por WhatsApp.')">
+               <input type="hidden" name="folio" value="${escapar(p.folio)}">
+               <button type="submit">Marcar pagado</button>
+             </form>`;
+
       return `<tr>
         <td><strong>${escapar(p.folio)}</strong><br><span class="tenue">${fecha}</span></td>
         <td><a href="https://wa.me/${tel}" target="_blank" rel="noopener">${tel}</a></td>
         <td>${articulos}</td>
         <td class="der">$${p.total.toLocaleString("es-MX")}</td>
         <td><span class="estado ${escapar(p.estado)}">${ETIQUETA[p.estado] ?? escapar(p.estado)}</span></td>
+        <td>${accion}</td>
       </tr>`;
     })
     .join("");
@@ -152,6 +164,11 @@ export function paginaPedidos(pedidos: Pedido[], hayDB: boolean): string {
   .estado.pendiente { background:#fdf0dd; color:#8a5a12; }
   .estado.cotizacion { background:#eceff3; color:#4a5560; }
   .aviso { max-width:1000px; margin:16px auto; color:#7a6e63; }
+  button { font: inherit; font-size:13px; padding:7px 12px; border-radius:8px;
+    border:1px solid ${COLOR}; background:#fff; color:${COLOR}; cursor:pointer;
+    white-space:nowrap; }
+  button:hover { background:${COLOR}; color:#fff; }
+  form { margin:0; }
 </style>
 </head>
 <body>
@@ -163,7 +180,7 @@ export function paginaPedidos(pedidos: Pedido[], hayDB: boolean): string {
   ${
     pedidos.length
       ? `<div class="contenedor"><table>
-    <thead><tr><th>Folio</th><th>Cliente</th><th>Artículos</th><th>Total</th><th>Estado</th></tr></thead>
+    <thead><tr><th>Folio</th><th>Cliente</th><th>Artículos</th><th>Total</th><th>Estado</th><th>Acción</th></tr></thead>
     <tbody>${filas}</tbody></table></div>`
       : vacio
   }

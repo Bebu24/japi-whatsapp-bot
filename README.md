@@ -1,4 +1,4 @@
-# Bot de pedidos por WhatsApp — Demo vendible (v0.8)
+# Bot de pedidos por WhatsApp — Demo vendible (v0.9)
 
 Bot de pedidos por WhatsApp: menú → catálogo → carrito → total → cierre
 (link de pago Stripe en modo test, o "pedido recibido" estilo funnel).
@@ -10,9 +10,11 @@ Bot de pedidos por WhatsApp: menú → catálogo → carrito → total → cierr
 > ⚠️ **Los precios son de demostración**, inventados y redondeados. El sitio
 > de Japi no publica precios. El bot los anuncia como tales en el chat.
 >
-> **Para adaptarlo a un cliente nuevo:** `src/site.ts` (marca y color),
-> `src/catalog.ts` (productos y precios), los textos de bienvenida y cierre
-> en `src/flow.ts`, y las variables de `wrangler.jsonc`.
+> **Para adaptarlo a un cliente nuevo son DOS archivos:**
+> `src/site.ts` (marca, color, horario, datos de transferencia y **todos los
+> textos** de la conversación) y `src/catalog.ts` (productos, precios, fotos).
+> Más las variables de `wrangler.jsonc` y las fotos en `public/products/`.
+> `src/flow.ts` ya no contiene ningún texto: es solo lógica.
 
 ---
 
@@ -77,6 +79,51 @@ propio Worker (`src/pages.ts`). Se configura con `PUBLIC_BASE_URL` en
 `wrangler.jsonc`. Al adaptar el sistema a un cliente, ahí se cambian el
 nombre y el color, o se apunta a una página de su sitio.
 
+## Fotos de producto
+
+Van en `public/products/` y se sirven desde el propio Worker
+(`PUBLIC_BASE_URL/products/archivo.jpg`). Cada producto las referencia con el
+campo `imagen` en `src/catalog.ts`; al elegirlo, la foto encabeza el mensaje
+de cantidad.
+
+> ⚠️ **WhatsApp NO acepta WebP** en mensajes de imagen: solo JPEG y PNG. Las
+> fotos del sitio de Japi (WebP) se convirtieron a JPEG, redimensionadas a
+> 1000 px y calidad 82.
+
+Un producto sin `imagen` se muestra sin foto, sin romper nada. *(Hoy: "Lata
+de regalo", porque el sitio de Japi no tiene foto propia de ese producto.)*
+
+## Horario de atención
+
+Se define en `src/site.ts` → `horario` (0 = domingo … 6 = sábado; un día
+ausente = cerrado) y `zonaHoraria`.
+
+Fuera de horario el bot **avisa pero sigue tomando el pedido**: dice cuándo
+abren y deja completar la compra.
+
+> El cálculo usa `Intl.DateTimeFormat` con la zona del negocio, no la hora
+> del servidor: los Workers corren en UTC y usar su hora daría el resultado
+> equivocado. El horario de verano se maneja solo.
+
+## Métodos de pago
+
+El bot elige según lo que esté configurado:
+
+| Configurado | Qué hace al finalizar |
+|---|---|
+| Stripe **y** transferencia | Pregunta al cliente: *Tarjeta* o *Transferencia* |
+| Solo Stripe | Botón de pago directo |
+| Solo transferencia | Manda banco, CLABE, titular, monto y folio como concepto |
+| Ninguno / sin precios | "El negocio te confirma" (cotización) |
+
+Los datos bancarios van en `src/site.ts` → `transferencia`. Si `clabe` está
+vacío, esa opción no se ofrece.
+
+**Transferencia, CoDi o efectivo se confirman a mano desde el panel** (ver
+abajo): el dueño ve el depósito, toca *Marcar pagado*, y el cliente recibe
+la confirmación en su chat. Eso permite vender a negocios que no quieren
+pagar comisión, sin integrar nada más.
+
 ## Registro de pedidos y panel (D1)
 
 Cada pedido recibe un **folio** (`JP-4K7M2X`) que aparece en el chat del
@@ -101,7 +148,11 @@ del navegador. Crear dos secretos en el Worker: `ADMIN_USER` y
 
 Muestra folio, fecha, cliente (con enlace directo a su chat), artículos con
 su personalización, total y estado: *Por cotizar · Pendiente de pago ·
-Pagado*. El estado pasa a Pagado solo cuando Stripe confirma.
+Pagado*.
+
+Cada pedido no pagado tiene un botón **Marcar pagado**: pide confirmación,
+cambia el estado y le avisa al cliente por WhatsApp. Es la vía para
+transferencia, CoDi y efectivo. Con Stripe el estado cambia solo, por webhook.
 
 ## El número del bot y la atención humana
 
@@ -220,18 +271,28 @@ escribe **hola** al número de prueba. Debe responder el menú con botones.
   `52XXXXXXXXXX`. El bot reintenta solo con el formato alterno al recibir el
   error 131030.
 
-## Qué falta para "terminado"
+## Qué falta
 
+**Para vender a un cliente real** (no es código, es trámite):
+- Número propio del cliente + verificación de negocio en Meta (1–3 días).
+- Token permanente, app en Live y suscrita al WABA, plantilla aprobada.
+- **Decidir el modelo del número**: dedicado (ya soportado) o coexistencia
+  (requiere ser Meta Tech Provider).
+
+**Mejoras pendientes:**
 - **Datos de entrega**: dirección y fecha, después de pagar.
-- **Quitar el log del teléfono** en `src/index.ts` antes de tocar un cliente real.
-- **Mover los textos conversacionales** de `src/flow.ts` a `src/site.ts`.
-- **Fotos de producto** en el catálogo.
-- **Horarios de atención**: fuera de horario, avisar el tiempo de respuesta.
-- **WhatsApp Flows**: elegir producto + cantidad + personalización en un solo
+- **WhatsApp Flows**: producto + cantidad + personalización en un solo
   formulario nativo, en vez de mensajes sucesivos.
+- **Mensajes con foto o audio**: hoy el bot los trata como vacíos y repite el
+  menú. En obleas personalizadas, mandar una imagen de referencia es probable.
+- **Alerta de caída**: si el token expira, nadie se entera hasta que un
+  cliente se queja.
 
 ## Historial
 
+- **v0.9** — Fotos de producto; horario de atención; pago por transferencia
+  y confirmación manual desde el panel; todos los textos movidos a
+  `src/site.ts`; eliminado el log del teléfono del cliente.
 - **v0.8** — Registro de pedidos en D1 con folio; panel `/pedidos` protegido
   con autenticación básica; `src/site.ts` con la identidad del negocio.
 - **v0.7** — Derivación a atención humana (`HUMAN_WHATSAPP`), compatible

@@ -4,8 +4,9 @@
 // - POST /webhook : Meta lo llama cada vez que alguien le escribe al bot.
 
 import { handleMessage, type Incoming } from "./flow";
-import { listarPedidos } from "./db";
+import { listarPedidos, marcarPagado, obtenerPedido } from "./db";
 import { PAGINA_CANCELADO, PAGINA_GRACIAS, paginaPedidos } from "./pages";
+import { confirmarPagoManual } from "./notify";
 import { handleStripeWebhook } from "./stripe-webhook";
 export { Conversation } from "./conversation";
 import type { Env } from "./types";
@@ -21,6 +22,9 @@ export default {
 
     // Panel de pedidos del negocio (protegido).
     if (url.pathname === "/pedidos") return panelPedidos(request, env);
+    if (url.pathname === "/pedidos/confirmar") {
+      return confirmarPedido(request, env, ctx);
+    }
 
     // Webhook de Stripe (confirmación de pago).
     if (url.pathname === "/stripe-webhook") {
@@ -67,6 +71,55 @@ async function panelPedidos(request: Request, env: Env): Promise<Response> {
     console.error("error listando pedidos", err);
     return new Response("Error consultando pedidos", { status: 500 });
   }
+}
+
+/**
+ * Confirmación manual de pago desde el panel (transferencia, CoDi, efectivo).
+ * Avisa al cliente por WhatsApp y marca el pedido como pagado.
+ */
+async function confirmarPedido(
+  request: Request,
+  env: Env,
+  ctx: ExecutionContext,
+): Promise<Response> {
+  if (request.method !== "POST") {
+    return new Response("Method not allowed", { status: 405 });
+  }
+  if (!env.ADMIN_USER || !env.ADMIN_PASSWORD) {
+    return new Response("Panel no configurado", { status: 503 });
+  }
+  if (
+    !credencialesValidas(
+      request.headers.get("authorization") ?? "",
+      env.ADMIN_USER,
+      env.ADMIN_PASSWORD,
+    )
+  ) {
+    return new Response("Acceso restringido", {
+      status: 401,
+      headers: { "WWW-Authenticate": 'Basic realm="Pedidos", charset="UTF-8"' },
+    });
+  }
+
+  const formulario = await request.formData();
+  const folio = String(formulario.get("folio") ?? "").trim();
+  if (!folio) return new Response("Falta el folio", { status: 400 });
+
+  const pedido = await obtenerPedido(env, folio);
+  if (!pedido) return new Response("Pedido no encontrado", { status: 404 });
+
+  // Si ya estaba pagado, no se vuelve a avisar al cliente.
+  if (pedido.estado !== "pagado") {
+    await marcarPagado(env, folio);
+    ctx.waitUntil(
+      confirmarPagoManual(env, pedido.telefono, folio, pedido.total).catch((err) =>
+        console.error("error avisando confirmación manual", err),
+      ),
+    );
+  }
+
+  // Redirigir de vuelta al panel para que se vea el cambio.
+  return new Response(null, { status: 303, headers: { Location: "/pedidos" } });
 }
 
 function credencialesValidas(cabecera: string, usuario: string, clave: string): boolean {
@@ -142,12 +195,6 @@ function extractMessage(body: unknown): (Incoming & { messageId?: string }) | nu
     const value = (body as any)?.entry?.[0]?.changes?.[0]?.value;
     const m = value?.messages?.[0];
     if (!m) return null; // puede ser una notificación de estado (entregado/leído): ignorar
-
-    // DIAGNÓSTICO TEMPORAL: imprime el número tal cual lo entrega Meta,
-    // para comparar contra la lista de destinatarios permitidos.
-    // Quitar esta línea cuando el piloto quede estable (registra un dato
-    // personal del cliente en los logs).
-    console.log("mensaje entrante de:", m.from);
 
     const base = { from: m.from as string, messageId: m.id as string | undefined };
 

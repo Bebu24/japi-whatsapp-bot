@@ -76,12 +76,17 @@ export function sendButtons(
   to: string,
   body: string,
   buttons: { id: string; title: string }[],
+  imagenUrl?: string | null,
 ) {
   return send(env, "buttons", {
     to,
     type: "interactive",
     interactive: {
       type: "button",
+      // WhatsApp solo acepta JPEG y PNG aquí (WebP es solo para stickers).
+      ...(imagenUrl
+        ? { header: { type: "image", image: { link: imagenUrl } } }
+        : {}),
       body: { text: body },
       action: {
         buttons: buttons.map((b) => ({

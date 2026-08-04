@@ -1,10 +1,97 @@
-// Identidad del negocio. Al adaptar el sistema a un cliente nuevo,
-// este archivo y src/catalog.ts son lo primero que se cambia.
+// Identidad y textos del negocio.
+// ============================================================
+// AL ADAPTAR EL SISTEMA A UN CLIENTE NUEVO, SOLO SE TOCAN
+// DOS ARCHIVOS: este y src/catalog.ts. Más las variables de
+// wrangler.jsonc. Nada de lógica.
+// ============================================================
 
 export const SITE = {
   nombre: "Japi",
   nombreLargo: "Japi — Obleas y dulces tradicionales",
-  color: "#e07a3f", // acento de las páginas web
-  // Prefijo de los folios de pedido: JP-4K7M2
-  prefijoPedido: "JP",
+  color: "#e07a3f",
+  prefijoPedido: "JP", // folios: JP-4K7M2X
+
+  // Zona horaria IANA para el horario de atención.
+  zonaHoraria: "America/Mexico_City",
+
+  // Horario de atención. 0 = domingo … 6 = sábado.
+  // Un día ausente = cerrado. Formato de 24 h.
+  horario: {
+    1: { abre: "09:00", cierra: "18:00" },
+    2: { abre: "09:00", cierra: "18:00" },
+    3: { abre: "09:00", cierra: "18:00" },
+    4: { abre: "09:00", cierra: "18:00" },
+    5: { abre: "09:00", cierra: "18:00" },
+    6: { abre: "10:00", cierra: "14:00" },
+  } as Record<number, { abre: string; cierra: string } | undefined>,
+
+  // Datos para pago por transferencia (los llena el cliente).
+  // Si banco/clabe están vacíos, el bot no ofrece esta opción.
+  transferencia: {
+    banco: "",
+    clabe: "",
+    titular: "",
+  },
+} as const;
+
+// ---------- Textos de la conversación ----------
+// Cambiar aquí la voz de la marca. {folio}, {pedido}, {monto} se sustituyen.
+
+export const TEXTOS = {
+  bienvenida:
+    "¡Hola! 🧡 Bienvenido a *Japi — Obleas y dulces tradicionales*.\n\n" +
+    "Obleas personalizadas, gomitas, churritos, galletas y cajas de regalo, " +
+    "hechos de manera artesanal. *Díselo con obleas* ✨ #diloconobleas\n\n" +
+    "¿Qué te gustaría hacer?",
+
+  menuVerCatalogo: "Ver catálogo",
+  menuHablar: "Hablar con Japi",
+
+  catalogoEncabezado:
+    "Este es nuestro catálogo 🍬 Elige un producto para agregarlo a tu pedido:",
+  catalogoBoton: "Ver productos",
+  catalogoNotaPrecios: "\n\n_Precios de demostración._",
+
+  pedirCantidad: "¿Cuántos quieres? Toca una opción o escribe el número.",
+  cantidadInvalida: "No entendí la cantidad 😅 Escribe solo el número, por ejemplo: 2",
+
+  pedirPersonalizacion:
+    "Cuéntanos la personalización: ¿qué mensaje o nombre quieres, y para qué " +
+    "ocasión es? (cumpleaños, boda, graduación...)",
+  personalizacionVacia:
+    "Escríbenos el mensaje o nombre para tu personalización, por favor ✏️",
+
+  carritoPregunta: "¿Agregamos algo más?",
+  carritoAgregar: "Agregar más",
+  carritoFinalizar: "Finalizar pedido",
+
+  pagarInstruccion: "Toca el botón para pagar de forma segura.",
+  pagarBoton: "Pagar ahora",
+  pagarPie: "Pago procesado por Stripe",
+
+  elegirMetodoPago: "¿Cómo prefieres pagar?",
+  metodoTarjeta: "Tarjeta",
+  metodoTransferencia: "Transferencia",
+
+  pedidoRecibido:
+    "✅ *¡Pedido recibido!* El equipo de Japi te confirmará por este mismo " +
+    "chat la entrega y la forma de pago.\n\nGracias por tu pedido 🧡 #pontejapi",
+
+  pagoConfirmado:
+    "Ya estamos preparando tu pedido. Te avisamos por aquí cuando esté listo.\n\n" +
+    "Gracias por tu compra 🧡 #pontejapi",
+
+  atencionHumana:
+    "¡Claro! Cuéntanos qué necesitas y el equipo de Japi te responde en breve " +
+    "por este mismo chat. 💬\n\nEscribe *menú* cuando quieras volver al catálogo.",
+  atencionHumanaDerivada:
+    "¡Claro! 💬 Toca el botón y te atiende una persona del equipo de Japi.\n\n" +
+    "Escribe *menú* aquí cuando quieras volver al catálogo.",
+  atencionHumanaBoton: "Escribir a Japi",
+  atencionHumanaSaludo:
+    "¡Hola Japi! Vengo del catálogo de WhatsApp y quiero preguntarles algo:",
+
+  fueraDeHorario:
+    "🌙 Ahora mismo estamos fuera de horario, pero puedes dejar tu pedido aquí " +
+    "y lo atendemos en cuanto abramos.",
 } as const;

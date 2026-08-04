@@ -10,6 +10,7 @@
 
 import { marcarPagado } from "./db";
 import { notifyPaid } from "./notify";
+import { TEXTOS } from "./site";
 import type { Env } from "./types";
 import { sendText } from "./whatsapp";
 
@@ -89,8 +90,7 @@ async function confirmarPago(
     `✅ *¡Pago confirmado!* Recibimos tu pago${montoTexto ? ` de ${montoTexto}` : ""}.\n\n` +
       `${folio ? `📄 Folio: *${folio}*\n\n` : ""}` +
       `${pedido ? `🛒 ${pedido}\n\n` : ""}` +
-      `Ya estamos preparando tu pedido. Te avisamos por aquí cuando esté listo.\n\n` +
-      `Gracias por tu compra 🧡 #pontejapi`,
+      TEXTOS.pagoConfirmado,
   );
 
   await notifyPaid(env, telefono, pedido, montoTexto, folio);
