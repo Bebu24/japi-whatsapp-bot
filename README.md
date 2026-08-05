@@ -1,4 +1,4 @@
-# Bot de pedidos por WhatsApp — Demo vendible (v1.0)
+# Bot de pedidos por WhatsApp — Demo vendible (v1.1)
 
 Bot de pedidos por WhatsApp: menú → catálogo → carrito → total → cierre
 (link de pago Stripe en modo test, o "pedido recibido" estilo funnel).
@@ -109,8 +109,14 @@ panel y cambiar a `"FLOW_MODE": "published"`.
 > Un Flow publicado **ya no se puede modificar**: cambios mayores requieren
 > crear otro. Por eso conviene dejarlo bien en modo borrador.
 
-> Si `FLOW_ID` está vacío, el bot usa la lista interactiva de siempre. Todo
-> funciona igual, solo con más mensajes — es el respaldo si un Flow falla.
+> Si `FLOW_ID` está vacío, o si el envío del Flow falla, el bot cae
+> automáticamente a la lista interactiva. Todo funciona igual, solo con más
+> mensajes.
+
+> ⚠️ **Flows exige verificación de negocio en Meta.** Sin ella, el envío
+> falla con `139000 Blocked by Integrity`. No es un error del código: es un
+> requisito de la plataforma. También hay que saber que **los Flows no se
+> ven en WhatsApp Web ni Desktop**, solo en la app del teléfono.
 
 **Limitación conocida:** el campo de personalización aparece siempre, para
 todos los productos. Si el cliente lo llena en un producto que no la admite,
@@ -326,6 +332,8 @@ escribe **hola** al número de prueba. Debe responder el menú con botones.
 
 ## Historial
 
+- **v1.1** — Respaldo automático a lista si el Flow falla; los botones del
+  menú funcionan también desde el catálogo (ya no hay callejón sin salida).
 - **v1.0** — Formulario nativo con WhatsApp Flows: producto, cantidad y
   personalización en una sola pantalla, con el catálogo alimentado desde el
   código. Respaldo automático a lista interactiva si no hay `FLOW_ID`.

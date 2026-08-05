@@ -111,7 +111,7 @@ async function sendCatalog(env: Env, to: string): Promise<void> {
   // Con FLOW_ID configurado: formulario nativo (producto + cantidad +
   // personalización en una sola pantalla). Sin él: lista interactiva.
   if (env.FLOW_ID) {
-    return sendFlow(
+    const enviado = await sendFlow(
       env,
       to,
       TEXTOS.flowCuerpo + TEXTOS.catalogoNotaPrecios,
@@ -131,6 +131,10 @@ async function sendCatalog(env: Env, to: string): Promise<void> {
       },
       TEXTOS.flowEncabezado,
     );
+    // Si el Flow no se pudo enviar (ID inválido, no publicado, etc.),
+    // se cae a la lista interactiva en vez de dejar al cliente sin nada.
+    if (enviado) return;
+    console.warn("El Flow falló; usando la lista interactiva de respaldo.");
   }
 
   await sendList(

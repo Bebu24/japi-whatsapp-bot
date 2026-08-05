@@ -1,14 +1,16 @@
 {
+  // Configuración del Worker. El deploy se dispara con cada push al repo.
   "name": "japi-whatsapp-bot",
   "main": "src/index.ts",
   "compatibility_date": "2026-07-01",
 
-  // Fotos de producto servidas desde /products/*.jpg
+  // Fotos de producto servidas desde /products/*.jpg. Las rutas que no
+  // corresponden a un archivo (webhook, /pedidos…) las atiende el Worker.
   "assets": {
     "directory": "./public"
   },
 
-  // Memoria de las conversaciones: un Durable Object por número.
+  // Memoria de las conversaciones: un Durable Object por número de teléfono.
   "durable_objects": {
     "bindings": [
       {
@@ -18,8 +20,11 @@
     ]
   },
 
-  // Registro de pedidos (opcional). Para activarlo: crear la base en
-  // Storage & Databases → D1, y descomentar este bloque con su ID.
+  // Registro de pedidos (opcional pero recomendado).
+  // PASOS: dashboard → Storage & Databases → D1 → Create database
+  // (nombre sugerido: japi-bot-pedidos) → copiar el Database ID →
+  // descomentar el bloque de abajo y pegarlo. La tabla se crea sola.
+  //
   // "d1_databases": [
   //   {
   //     "binding": "DB",
@@ -28,6 +33,7 @@
   //   }
   // ],
 
+  // Registra la clase con almacenamiento SQLite (variante del plan gratuito).
   "migrations": [
     {
       "tag": "v1",
@@ -35,29 +41,39 @@
     }
   ],
 
+  // Variables NO secretas. Al vender el sistema, esto es lo que se cambia.
   "vars": {
     "PHONE_NUMBER_ID": "1293437233844300",
+
+    // URL pública del Worker, SIN barra final. A ella regresa el cliente
+    // tras pagar (/gracias y /cancelado). Si algún día hay dominio propio,
+    // se cambia aquí.
     "PUBLIC_BASE_URL": "https://japi-whatsapp-bot.novuschronos.workers.dev",
 
-    // "stripe" = cierra con cobro · "whatsapp" = cierra con cotización
+    // "stripe" = el pedido cierra con link de pago.
+    // "whatsapp" = el pedido cierra con "el negocio te confirma".
     "ORDER_MODE": "stripe",
 
-    // ← TU NÚMERO (52 + 10 dígitos). Recibe el aviso de cada pedido.
-    "BUSINESS_WHATSAPP": "524774636307",
-
-    // ← Número humano para "Hablar con Japi". Vacío = coexistencia.
-    "HUMAN_WHATSAPP": "524774636307",
-
-    // ← ID del Flow. Vacío = lista interactiva normal.
-    "FLOW_ID": "827925470313423",
+    // Formulario nativo (WhatsApp Flows). Vacío = lista interactiva normal.
+    // El FLOW_ID se obtiene al crear el Flow en el panel de Meta (ver README).
+    "FLOW_ID": "",
     "FLOW_MODE": "draft",
 
-    // Plantilla del aviso de pedidos. Vacío = texto libre (ventana de 24 h).
+    // Número humano para "Hablar con el negocio" (formato 52XXXXXXXXXX).
+    // Vacío = el equipo contesta en este mismo chat (escenario coexistencia).
+    "HUMAN_WHATSAPP": "",
+
+    // Número que recibe el aviso de cada pedido (formato 52XXXXXXXXXX).
+    // ⚠️ EN LA DEMO: el número de Sergio o de su socio. NUNCA el de Japi.
+    // Debe estar en la lista de destinatarios de prueba de Meta.
+    "BUSINESS_WHATSAPP": "PONER_AQUI_TU_NUMERO",
+
+    // Plantilla aprobada por Meta para el aviso (ver README §Aviso).
+    // Déjala vacía para probar con texto libre dentro de la ventana de 24 h.
     "NOTIFY_TEMPLATE_NAME": "",
     "NOTIFY_TEMPLATE_LANG": "es_MX"
   }
 
-  // Los secretos van en el dashboard → Settings → Variables and Secrets:
-  // WHATSAPP_TOKEN, VERIFY_TOKEN, STRIPE_SECRET_KEY,
-  // STRIPE_WEBHOOK_SECRET, ADMIN_USER, ADMIN_PASSWORD
+  // Secretos (WHATSAPP_TOKEN, VERIFY_TOKEN, STRIPE_SECRET_KEY) van en el
+  // dashboard: Settings → Variables and Secrets, tipo "Secret". Nunca aquí.
 }

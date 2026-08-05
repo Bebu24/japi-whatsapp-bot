@@ -34,9 +34,9 @@ async function send(
   env: Env,
   label: string,
   payload: Record<string, unknown>,
-): Promise<void> {
+): Promise<boolean> {
   const res = await post(env, payload);
-  if (res.ok) return;
+  if (res.ok) return true;
 
   const errText = await res.text();
 
@@ -49,36 +49,37 @@ async function send(
       const retry = await post(env, { ...payload, to: alt });
       if (retry.ok) {
         console.log(`[${label}] OK usando el formato "${alt}"`);
-        return;
+        return true;
       }
       console.error(
         `WhatsApp API error [${label}] (reintento)`,
         retry.status,
         await retry.text(),
       );
-      return;
+      return false;
     }
   }
 
   // markRead es cosmético (palomitas azules); si falla no rompe nada.
   const level = label === "markRead" ? console.warn : console.error;
   level(`WhatsApp API error [${label}]`, res.status, errText);
+  return false;
 }
 
 /** Texto simple. */
-export function sendText(env: Env, to: string, body: string) {
-  return send(env, "text", { to, type: "text", text: { body } });
+export async function sendText(env: Env, to: string, body: string): Promise<void> {
+  await send(env, "text", { to, type: "text", text: { body } });
 }
 
 /** Botones (máximo 3). buttons = [{ id, title }] — title máx 20 caracteres. */
-export function sendButtons(
+export async function sendButtons(
   env: Env,
   to: string,
   body: string,
   buttons: { id: string; title: string }[],
   imagenUrl?: string | null,
-) {
-  return send(env, "buttons", {
+): Promise<void> {
+  await send(env, "buttons", {
     to,
     type: "interactive",
     interactive: {
@@ -99,14 +100,14 @@ export function sendButtons(
 }
 
 /** Lista desplegable (máximo 10 filas por sección). */
-export function sendList(
+export async function sendList(
   env: Env,
   to: string,
   body: string,
   buttonLabel: string,
   rows: { id: string; title: string; description?: string }[],
-) {
-  return send(env, "list", {
+): Promise<void> {
+  await send(env, "list", {
     to,
     type: "interactive",
     interactive: {
@@ -133,7 +134,12 @@ export function sendFlow(
   ctaLabel: string,
   datos: Record<string, unknown>,
   header?: string,
-) {
+): Promise<boolean> {
+  console.log(
+    `[flow] enviando flow_id=${env.FLOW_ID} mode=${env.FLOW_MODE ?? "published"} productos=${
+      Array.isArray(datos.productos) ? datos.productos.length : "?"
+    }`,
+  );
   return send(env, "flow", {
     to,
     type: "interactive",
@@ -168,15 +174,15 @@ export function sendFlow(
  * —que en el caso de Stripe es larguísimo y da desconfianza—.
  * Ojo: tocar este botón NO genera webhook; el cliente sale al navegador.
  */
-export function sendCtaUrl(
+export async function sendCtaUrl(
   env: Env,
   to: string,
   body: string,
   buttonLabel: string,
   url: string,
   footer?: string,
-) {
-  return send(env, "cta_url", {
+): Promise<void> {
+  await send(env, "cta_url", {
     to,
     type: "interactive",
     interactive: {
@@ -198,14 +204,14 @@ export function sendCtaUrl(
  * OJO: los parámetros de plantilla NO admiten saltos de línea; el llamador
  * debe mandar cada parámetro en una sola línea.
  */
-export function sendTemplate(
+export async function sendTemplate(
   env: Env,
   to: string,
   name: string,
   lang: string,
   params: string[],
-) {
-  return send(env, "template", {
+): Promise<void> {
+  await send(env, "template", {
     to,
     type: "template",
     template: {
@@ -224,6 +230,6 @@ export function sendTemplate(
 }
 
 /** Marca el mensaje entrante como leído (palomitas azules). */
-export function markRead(env: Env, messageId: string) {
-  return send(env, "markRead", { status: "read", message_id: messageId });
+export async function markRead(env: Env, messageId: string): Promise<void> {
+  await send(env, "markRead", { status: "read", message_id: messageId });
 }
