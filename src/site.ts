@@ -52,6 +52,9 @@ export const TEXTOS = {
   flowCuerpo:
     "Elige tu producto, la cantidad y tu personalización en un solo paso 🍬",
   flowBoton: "Armar pedido",
+  noEntendi:
+    "No entendí esa opción 😅 ¿Qué te gustaría hacer?",
+
   flowError:
     "Hubo un problema al leer tu selección 😅 Intenta de nuevo, por favor.",
   flowNotaIgnorada:

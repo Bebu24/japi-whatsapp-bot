@@ -155,10 +155,25 @@ async function handleBrowsing(
   input: string,
   session: Session,
 ): Promise<void> {
+  // Los botones del menú siguen funcionando aquí: si el catálogo no se
+  // pudo mostrar (p. ej. un Flow en WhatsApp Web, que no los soporta),
+  // el cliente no queda atrapado en un paso sin salida.
+  if (input === "ver-catalogo") return sendCatalog(env, to);
+  if (input === "hablar") {
+    session.step = "MENU";
+    await saveSession(env, to, session);
+    return handleMenu(env, to, input, session);
+  }
+
   const product = findProduct(input);
   if (!product) {
-    await sendText(env, to, "No encontré ese producto. Te muestro el catálogo otra vez:");
-    return sendCatalog(env, to);
+    // En vez de repetir el catálogo indefinidamente, se ofrece salida.
+    session.step = "MENU";
+    await saveSession(env, to, session);
+    return sendButtons(env, to, TEXTOS.noEntendi, [
+      { id: "ver-catalogo", title: TEXTOS.menuVerCatalogo },
+      { id: "hablar", title: TEXTOS.menuHablar },
+    ]);
   }
   session.pendingProductId = product.id;
   session.step = "QTY";
