@@ -85,7 +85,7 @@ async function handleMenu(
   session: Session,
 ): Promise<void> {
   if (input === "ver-catalogo") {
-    await sendCatalog(env, to);
+    await sendCatalog(env, to, session);
     session.step = "BROWSING";
     return saveSession(env, to, session);
   }
@@ -111,14 +111,29 @@ async function handleMenu(
   return sendWelcome(env, to);
 }
 
-async function sendCatalog(env: Env, to: string): Promise<void> {
+async function sendCatalog(
+  env: Env,
+  to: string,
+  session?: Session,
+): Promise<void> {
+  // Si ya hay un pedido en curso, se recuerda: de lo contrario parece que
+  // se perdió (sobre todo si el cliente vuelve un rato después).
+  const n = session?.cart.length ?? 0;
+  const encabezado =
+    n > 0
+      ? TEXTOS.catalogoConPedido.replace(
+          "{articulos}",
+          n === 1 ? "1 artículo" : `${n} artículos`,
+        )
+      : TEXTOS.catalogoEncabezado;
+
   // Con FLOW_ID configurado: formulario nativo (producto + cantidad +
   // personalización en una sola pantalla). Sin él: lista interactiva.
   if (env.FLOW_ID) {
     const enviado = await sendFlow(
       env,
       to,
-      TEXTOS.flowCuerpo + TEXTOS.catalogoNotaPrecios,
+      (n > 0 ? encabezado : TEXTOS.flowCuerpo) + TEXTOS.catalogoNotaPrecios,
       TEXTOS.flowBoton,
       {
         // El catálogo viaja aquí: el Flow publicado no lo lleva dentro.
@@ -144,7 +159,7 @@ async function sendCatalog(env: Env, to: string): Promise<void> {
   await sendList(
     env,
     to,
-    TEXTOS.catalogoEncabezado + TEXTOS.catalogoNotaPrecios,
+    encabezado + TEXTOS.catalogoNotaPrecios,
     TEXTOS.catalogoBoton,
     CATALOG.map((p) => ({
       id: p.id,
@@ -166,7 +181,7 @@ async function handleBrowsing(
   // Los botones del menú siguen funcionando aquí: si el catálogo no se
   // pudo mostrar (p. ej. un Flow en WhatsApp Web, que no los soporta),
   // el cliente no queda atrapado en un paso sin salida.
-  if (input === "ver-catalogo") return sendCatalog(env, to);
+  if (input === "ver-catalogo") return sendCatalog(env, to, session);
   if (input === "hablar") {
     session.step = "MENU";
     await saveSession(env, to, session);
@@ -323,7 +338,7 @@ async function handleCart(
   if (input === "agregar-mas") {
     session.step = "BROWSING";
     await saveSession(env, to, session);
-    return sendCatalog(env, to);
+    return sendCatalog(env, to, session);
   }
   if (input === "quitar") {
     session.step = "REMOVE";
@@ -382,7 +397,7 @@ async function handleRemove(
   if (session.cart.length === 0) {
     session.step = "BROWSING";
     await saveSession(env, to, session);
-    return sendCatalog(env, to);
+    return sendCatalog(env, to, session);
   }
   return askCartNext(env, to, session);
 }
@@ -414,7 +429,7 @@ async function handleFlowReply(
   if (!product) {
     console.error("Flow devolvió un producto desconocido:", productId);
     await sendText(env, to, TEXTOS.flowError);
-    return sendCatalog(env, to);
+    return sendCatalog(env, to, session);
   }
 
   const qty = parseQty(String(datos.cantidad ?? "")) ?? 1;

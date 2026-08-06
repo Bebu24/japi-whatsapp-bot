@@ -11,6 +11,11 @@ export const SITE = {
   color: "#e07a3f",
   prefijoPedido: "JP", // números de pedido: JP-4K7M2X
 
+  // Horas de inactividad antes de recordarle al cliente que dejó un pedido
+  // a medias. Debe ser menor que 24: pasadas 24 h, Meta ya no permite
+  // escribirle sin una plantilla aprobada.
+  horasRecordatorio: 3,
+
   // Zona horaria IANA para el horario de atención.
   zonaHoraria: "America/Mexico_City",
 
@@ -111,6 +116,13 @@ export const TEXTOS = {
   atencionHumanaBoton: "Escribir a Japi",
   atencionHumanaSaludo:
     "¡Hola Japi! Vengo del catálogo de WhatsApp y quiero preguntarles algo:",
+
+  recordatorioPedido:
+    "¡Hola! 👋 Vimos que dejaste un pedido a medias en Japi.\n\n" +
+    "Sigue guardado: escribe *menú* para retomarlo cuando quieras 🧡",
+
+  catalogoConPedido:
+    "Tu pedido sigue guardado ({articulos}). Elige otro producto para agregarlo:",
 
   fueraDeHorario:
     "🌙 Ahora mismo estamos fuera de horario, pero puedes dejar tu pedido aquí " +

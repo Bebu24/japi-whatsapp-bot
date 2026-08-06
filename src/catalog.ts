@@ -58,10 +58,22 @@ export const CATALOG: Product[] = [
     id: "gomitas-de-sabores",
     name: "Gomitas de sabores",
     shortName: "Gomitas de sabores",
-    description: "Toronja, guanábana, maracuyá, menta-limón, rompope y más.",
+    description: "Toronja, guanábana, maracuyá, rompope, animalitos y más.",
     priceMXN: 65,
     customizable: false,
     imagen: "gomitas-de-sabores.jpg",
+    variantes: {
+      etiqueta: "Sabor",
+      opciones: [
+        "Toronja",
+        "Guanábana",
+        "Maracuyá",
+        "Menta-limón",
+        "Rompope",
+        "Animalitos",
+        "Tiburones",
+      ],
+    },
   },
   {
     id: "churritos-de-sabores",

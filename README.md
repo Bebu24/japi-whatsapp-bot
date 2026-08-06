@@ -1,4 +1,4 @@
-# Bot de pedidos por WhatsApp — Demo vendible (v1.2)
+# Bot de pedidos por WhatsApp — Demo vendible (v1.3.1)
 
 Bot de pedidos por WhatsApp: menú → catálogo → carrito → total → cierre
 (link de pago Stripe en modo test, o "pedido recibido" estilo funnel).
@@ -138,8 +138,7 @@ variantes: {
 Cada unidad es de una sola variante: 2 bolsas de chipotle y 1 de nopal son
 **dos líneas** del pedido. Dos elecciones iguales se suman.
 
-*(Hoy solo los churritos las usan. Las gomitas también son de sabores, pero
-el sitio de Japi los lista como "… y más", así que faltaría la lista completa.)*
+*(Las usan churritos —5 sabores— y gomitas —7 sabores—.)*
 
 ## Personalización por producto
 
@@ -163,6 +162,24 @@ Un producto sin `imagen` se muestra sin foto, sin romper nada.
 > ⚠️ La foto de "Lata de regalo" está prestada de la lata navideña del sitio,
 > recortada para quitar la tapa. Aun así se ven motivos de Navidad. Sustituir
 > por una foto propia antes de vender.
+
+## Duración de la sesión y pedido abandonado
+
+El pedido de cada cliente vive **24 horas** desde su último mensaje. Cada
+mensaje reinicia el reloj.
+
+Si deja artículos sin finalizar, a las **3 horas** de inactividad el bot le
+escribe un recordatorio ("tu pedido sigue guardado"). Si no vuelve, a las 24 h
+se borra todo. Se configura en `src/site.ts` → `horasRecordatorio`.
+
+> **Por qué 3 y no 23:** Meta solo permite escribirle a un cliente dentro de
+> las 24 h posteriores a *su* último mensaje. Un aviso "tu sesión expiró"
+> enviado al expirar llegaría cuando ya no se puede enviar. Por eso el
+> recordatorio va antes, no después.
+
+Además, cuando el cliente vuelve al catálogo con un pedido en curso, el
+encabezado se lo recuerda ("Tu pedido sigue guardado (2 artículos)") — antes
+parecía que se había perdido.
 
 ## Horario de atención
 
@@ -359,6 +376,9 @@ escribe **hola** al número de prueba. Debe responder el menú con botones.
 
 ## Historial
 
+- **v1.3.1** — Lista completa de sabores de gomitas (7).
+- **v1.3** — Sabores en gomitas; recordatorio de pedido abandonado a las 3 h;
+  el catálogo avisa que el pedido sigue guardado.
 - **v1.2** — Variantes de sabor; personalización por producto; opción de
   quitar artículos del pedido.
 - **v1.1** — Respaldo automático a lista si el Flow falla; los botones del

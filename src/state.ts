@@ -19,7 +19,9 @@ export function saveSession(
   phone: string,
   session: Session,
 ): Promise<void> {
-  return conversationFor(env, phone).store(session);
+  // El teléfono se guarda dentro del objeto porque el propio DO necesita
+  // poder escribirle al cliente (recordatorio de pedido abandonado).
+  return conversationFor(env, phone).store(session, phone);
 }
 
 export function resetSession(env: Env, phone: string): Promise<void> {
