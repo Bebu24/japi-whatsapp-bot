@@ -10,7 +10,7 @@ import { confirmarPagoManual } from "./notify";
 import { handleStripeWebhook } from "./stripe-webhook";
 export { Conversation } from "./conversation";
 import type { Env } from "./types";
-import { markRead } from "./whatsapp";
+import { markReadAndTyping } from "./whatsapp";
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -179,7 +179,7 @@ async function receiveMessage(
   if (msg) {
     ctx.waitUntil(
       (async () => {
-        if (msg.messageId) await markRead(env, msg.messageId);
+        if (msg.messageId) await markReadAndTyping(env, msg.messageId);
         await handleMessage(env, msg);
       })().catch((err) => console.error("handler error", err)),
     );
@@ -199,6 +199,19 @@ function extractMessage(body: unknown): (Incoming & { messageId?: string }) | nu
     const base = { from: m.from as string, messageId: m.id as string | undefined };
 
     if (m.type === "text") return { ...base, text: m.text?.body };
+    // Ubicación compartida por el cliente (respuesta a location_request).
+    if (m.type === "location" && m.location) {
+      return {
+        ...base,
+        location: {
+          lat: m.location.latitude,
+          lng: m.location.longitude,
+          nombre: m.location.name,
+          direccion: m.location.address,
+        },
+      };
+    }
+
     if (m.type === "interactive") {
       const i = m.interactive;
       if (i?.type === "button_reply") return { ...base, replyId: i.button_reply?.id };

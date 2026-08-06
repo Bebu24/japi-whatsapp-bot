@@ -60,6 +60,7 @@ export type Step =
   | "CART" // tiene pedido, decide agregar más o finalizar
   | "VARIANT" // eligiendo sabor/variante
   | "REMOVE" // eligiendo qué quitar del pedido
+  | "DELIVERY" // eligiendo entrega y compartiendo ubicación
   | "PAYMENT" // eligiendo método de pago
   | "HUMAN"; // pidió hablar con una persona: el bot se calla
 
@@ -72,11 +73,19 @@ export interface CartItem {
   variant?: string; // sabor u otra variante elegida
 }
 
+export interface Entrega {
+  tipo: "domicilio" | "tienda";
+  lat?: number;
+  lng?: number;
+  direccion?: string;
+}
+
 export interface Session {
   step: Step;
   pendingProductId?: string;
   pendingQty?: number;
   pendingVariant?: string;
   cart: CartItem[];
+  entrega?: Entrega;
   updatedAt: number;
 }

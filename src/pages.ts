@@ -104,6 +104,30 @@ export function paginaPedidos(pedidos: Pedido[], hayDB: boolean): string {
         articulos = escapar(p.articulos);
       }
 
+      // Entrega: enlace al mapa si el cliente compartió ubicación.
+      let entrega = '<span class="tenue">—</span>';
+      if (p.entrega) {
+        try {
+          const e = JSON.parse(p.entrega) as {
+            tipo: string;
+            lat?: number;
+            lng?: number;
+            direccion?: string;
+          };
+          if (e.tipo === "tienda") {
+            entrega = "🏪 Recoge";
+          } else {
+            const dir = e.direccion ? escapar(e.direccion) : "A domicilio";
+            entrega =
+              e.lat !== undefined && e.lng !== undefined
+                ? `🛵 <a href="https://maps.google.com/?q=${e.lat},${e.lng}" target="_blank" rel="noopener">${dir}</a>`
+                : `🛵 ${dir}`;
+          }
+        } catch {
+          /* dato corrupto: se deja el guion */
+        }
+      }
+
       const fecha = new Date(p.creado_en).toLocaleString("es-MX", {
         dateStyle: "short",
         timeStyle: "short",
@@ -125,6 +149,7 @@ export function paginaPedidos(pedidos: Pedido[], hayDB: boolean): string {
         <td><strong>${escapar(p.folio)}</strong><br><span class="tenue">${fecha}</span></td>
         <td><a href="https://wa.me/${tel}" target="_blank" rel="noopener">${tel}</a></td>
         <td>${articulos}</td>
+        <td>${entrega}</td>
         <td class="der">$${p.total.toLocaleString("es-MX")}</td>
         <td><span class="estado ${escapar(p.estado)}">${ETIQUETA[p.estado] ?? escapar(p.estado)}</span></td>
         <td>${accion}</td>
@@ -180,7 +205,7 @@ export function paginaPedidos(pedidos: Pedido[], hayDB: boolean): string {
   ${
     pedidos.length
       ? `<div class="contenedor"><table>
-    <thead><tr><th>N.º de pedido</th><th>Cliente</th><th>Artículos</th><th>Total</th><th>Estado</th><th>Acción</th></tr></thead>
+    <thead><tr><th>N.º de pedido</th><th>Cliente</th><th>Artículos</th><th>Entrega</th><th>Total</th><th>Estado</th><th>Acción</th></tr></thead>
     <tbody>${filas}</tbody></table></div>`
       : vacio
   }

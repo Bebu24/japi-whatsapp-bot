@@ -30,6 +30,10 @@ export const SITE = {
     6: { abre: "10:00", cierra: "14:00" },
   } as Record<number, { abre: string; cierra: string } | undefined>,
 
+  // Pedir datos de entrega antes de cobrar. Ponlo en false para negocios
+  // que no entregan a domicilio.
+  pedirEntrega: true,
+
   // Datos para pago por transferencia (los llena el cliente).
   // Si banco/clabe están vacíos, el bot no ofrece esta opción.
   transferencia: {
@@ -94,6 +98,15 @@ export const TEXTOS = {
   pagarInstruccion: "Toca el botón para pagar de forma segura.",
   pagarBoton: "Pagar ahora",
   pagarPie: "Pago procesado por Stripe",
+
+  entregaPregunta: "¿Cómo quieres recibir tu pedido?",
+  entregaDomicilio: "A domicilio",
+  entregaTienda: "Recojo yo",
+  entregaPedirUbicacion:
+    "Perfecto 📍 Comparte tu ubicación para calcular el envío.\n\n" +
+    "Toca el botón de abajo (o escribe tu dirección si prefieres).",
+  entregaUbicacionOk: "¡Gracias! Ya tenemos tu ubicación 📍",
+  entregaTiendaOk: "¡Va! Tu pedido estará listo para recoger 🏪",
 
   elegirMetodoPago: "¿Cómo prefieres pagar?",
   metodoTarjeta: "Tarjeta",

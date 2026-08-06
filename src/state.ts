@@ -10,6 +10,15 @@ function conversationFor(env: Env, phone: string) {
   return env.CONVERSATIONS.get(id);
 }
 
+/** true = este webhook ya se procesó antes (reintento de Meta). */
+export function esMensajeRepetido(
+  env: Env,
+  phone: string,
+  messageId: string,
+): Promise<boolean> {
+  return conversationFor(env, phone).yaProcesado(messageId);
+}
+
 export function getSession(env: Env, phone: string): Promise<Session> {
   return conversationFor(env, phone).load();
 }

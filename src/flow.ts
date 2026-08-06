@@ -8,20 +8,37 @@ import { guardarPedido, nuevoFolio } from "./db";
 import { estaAbierto, proximaApertura } from "./hours";
 import { notifyBusiness } from "./notify";
 import { SITE, TEXTOS } from "./site";
-import { getSession, resetSession, saveSession } from "./state";
+import { esMensajeRepetido, getSession, resetSession, saveSession } from "./state";
 import { createCheckoutLink } from "./stripe";
 import type { Env, Session } from "./types";
-import { sendButtons, sendCtaUrl, sendFlow, sendList, sendText } from "./whatsapp";
+import {
+  sendButtons,
+  sendCtaUrl,
+  sendFlow,
+  sendList,
+  sendLocationRequest,
+  sendText,
+} from "./whatsapp";
 
 export interface Incoming {
   from: string;
+  messageId?: string;
   text?: string;
   replyId?: string;
   /** Respuesta de un Flow (formulario nativo). */
   flowData?: Record<string, unknown>;
+  /** Ubicación compartida por el cliente. */
+  location?: { lat: number; lng: number; nombre?: string; direccion?: string };
 }
 
 export async function handleMessage(env: Env, msg: Incoming): Promise<void> {
+  // Descarta reintentos de Meta: sin esto un mismo mensaje podría generar
+  // dos pedidos.
+  if (msg.messageId && (await esMensajeRepetido(env, msg.from, msg.messageId))) {
+    console.log("mensaje repetido descartado:", msg.messageId);
+    return;
+  }
+
   const session = await getSession(env, msg.from);
 
   // Un Flow puede llegar en cualquier paso: se atiende primero.
@@ -29,6 +46,11 @@ export async function handleMessage(env: Env, msg: Incoming): Promise<void> {
 
   const input = (msg.replyId ?? msg.text ?? "").trim();
   const lower = input.toLowerCase();
+
+  // Una ubicación compartida solo tiene sentido en el paso de entrega.
+  if (msg.location && session.step === "DELIVERY") {
+    return handleDelivery(env, msg.from, "", session, msg.location);
+  }
 
   // Comandos globales — pero NO durante la captura de personalización,
   // porque "hola" podría ser parte del mensaje que quieren en su oblea.
@@ -58,6 +80,8 @@ export async function handleMessage(env: Env, msg: Incoming): Promise<void> {
       return handleRemove(env, msg.from, input, session);
     case "CART":
       return handleCart(env, msg.from, input, session);
+    case "DELIVERY":
+      return handleDelivery(env, msg.from, input, session, msg.location);
     case "PAYMENT":
       return handlePayment(env, msg.from, input, session);
   }
@@ -402,6 +426,53 @@ async function handleRemove(
   return askCartNext(env, to, session);
 }
 
+async function handleDelivery(
+  env: Env,
+  to: string,
+  input: string,
+  session: Session,
+  location?: Incoming["location"],
+): Promise<void> {
+  // 1) Llegó la ubicación compartida.
+  if (location) {
+    session.entrega = {
+      tipo: "domicilio",
+      lat: location.lat,
+      lng: location.lng,
+      direccion: location.direccion ?? location.nombre,
+    };
+    await saveSession(env, to, session);
+    await sendText(env, to, TEXTOS.entregaUbicacionOk);
+    return finishOrder(env, to, session);
+  }
+
+  // 2) Eligió recoger en tienda.
+  if (input === "entrega-tienda") {
+    session.entrega = { tipo: "tienda" };
+    await saveSession(env, to, session);
+    await sendText(env, to, TEXTOS.entregaTiendaOk);
+    return finishOrder(env, to, session);
+  }
+
+  // 3) Eligió domicilio: se le pide la ubicación.
+  if (input === "entrega-domicilio") {
+    return sendLocationRequest(env, to, TEXTOS.entregaPedirUbicacion);
+  }
+
+  // 4) Escribió su dirección a mano en vez de compartir ubicación.
+  if (input.length > 8) {
+    session.entrega = { tipo: "domicilio", direccion: input };
+    await saveSession(env, to, session);
+    await sendText(env, to, TEXTOS.entregaUbicacionOk);
+    return finishOrder(env, to, session);
+  }
+
+  return sendButtons(env, to, TEXTOS.entregaPregunta, [
+    { id: "entrega-domicilio", title: TEXTOS.entregaDomicilio },
+    { id: "entrega-tienda", title: TEXTOS.entregaTienda },
+  ]);
+}
+
 /** Elección de método de pago (solo si hay más de una opción disponible). */
 async function handlePayment(
   env: Env,
@@ -466,6 +537,16 @@ async function handleFlowReply(
 // ---------- Cierre del pedido ----------
 
 async function finishOrder(env: Env, to: string, session: Session): Promise<void> {
+  // Datos de entrega antes del cobro: el envío puede cambiar el total.
+  if (SITE.pedirEntrega && !session.entrega) {
+    session.step = "DELIVERY";
+    await saveSession(env, to, session);
+    return sendButtons(env, to, TEXTOS.entregaPregunta, [
+      { id: "entrega-domicilio", title: TEXTOS.entregaDomicilio },
+      { id: "entrega-tienda", title: TEXTOS.entregaTienda },
+    ]);
+  }
+
   const conTarjeta = env.ORDER_MODE === "stripe" && Boolean(env.STRIPE_SECRET_KEY);
   const conTransferencia = Boolean(SITE.transferencia.clabe);
   const cobrable = session.cart.some((i) => i.priceMXN !== null);
@@ -499,7 +580,7 @@ async function cobrarConTarjeta(env: Env, to: string, session: Session): Promise
     return cerrarSinCobro(env, to, session);
   }
 
-  await guardarPedido(env, folio, to, session.cart, "pendiente");
+  await guardarPedido(env, folio, to, session.cart, "pendiente", session.entrega);
   await sendCtaUrl(
     env,
     to,
@@ -521,7 +602,7 @@ async function cobrarPorTransferencia(
   const total = totalPedido(session);
   const { banco, clabe, titular } = SITE.transferencia;
 
-  await guardarPedido(env, folio, to, session.cart, "pendiente");
+  await guardarPedido(env, folio, to, session.cart, "pendiente", session.entrega);
   await sendText(
     env,
     to,
@@ -541,7 +622,7 @@ async function cobrarPorTransferencia(
 
 async function cerrarSinCobro(env: Env, to: string, session: Session): Promise<void> {
   const folio = nuevoFolio();
-  await guardarPedido(env, folio, to, session.cart, "cotizacion");
+  await guardarPedido(env, folio, to, session.cart, "cotizacion", session.entrega);
   await sendText(
     env,
     to,
@@ -610,7 +691,20 @@ function cartSummary(session: Session): string {
   const total = totalPedido(session);
   const pie =
     total > 0 ? `\n\n*Total: ${formatMXN(total)}* _(precios de demostración)_` : "";
-  return `🛒 *Tu pedido:*\n${lines.join("\n")}${pie}`;
+  return `🛒 *Tu pedido:*\n${lines.join("\n")}${pie}${textoEntrega(session)}`;
+}
+
+/** Línea de entrega para los resúmenes. Vacía si aún no se eligió. */
+export function textoEntrega(session: Session): string {
+  const e = session.entrega;
+  if (!e) return "";
+  if (e.tipo === "tienda") return "\n\n🏪 Recoge en tienda";
+  const detalle = e.direccion ? `\n   ${e.direccion}` : "";
+  const mapa =
+    e.lat !== undefined && e.lng !== undefined
+      ? `\n   https://maps.google.com/?q=${e.lat},${e.lng}`
+      : "";
+  return `\n\n🛵 Entrega a domicilio${detalle}${mapa}`;
 }
 
 function parseQty(input: string): number | null {

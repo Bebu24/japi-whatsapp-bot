@@ -11,6 +11,7 @@
 //    bot en las últimas 24 h. Sirve para probar rápido, no para producción.
 
 import { formatMXN } from "./catalog";
+import { textoEntrega } from "./flow";
 import { TEXTOS } from "./site";
 import type { Env, Session } from "./types";
 import { sendTemplate, sendText } from "./whatsapp";
@@ -96,7 +97,7 @@ export async function notifyBusiness(
   await sendText(
     env,
     destino,
-    `🔔 *Pedido nuevo* (${estado})${folio ? `\n📄 Pedido: ${folio}` : ""}\n\nCliente: wa.me/${customerPhone}\n\n${lineas.join("\n")}\n\n*Total: ${totalTexto}*\n\n_Precios de demostración._`,
+    `🔔 *Pedido nuevo* (${estado})${folio ? `\n📄 Pedido: ${folio}` : ""}\n\nCliente: wa.me/${customerPhone}\n\n${lineas.join("\n")}\n\n*Total: ${totalTexto}*${textoEntrega(session)}\n\n_Precios de demostración._`,
   );
 }
 

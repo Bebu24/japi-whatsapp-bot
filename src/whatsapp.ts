@@ -229,7 +229,36 @@ export async function sendTemplate(
   });
 }
 
-/** Marca el mensaje entrante como leído (palomitas azules). */
-export async function markRead(env: Env, messageId: string): Promise<void> {
-  await send(env, "markRead", { status: "read", message_id: messageId });
+/**
+ * Marca el mensaje como leído y muestra "escribiendo…" al cliente.
+ * El indicador dura hasta 25 segundos o hasta que se envía la respuesta,
+ * lo que ocurra primero — como el bot contesta en menos de un segundo,
+ * solo se alcanza a ver un parpadeo, que es justo lo natural.
+ */
+export async function markReadAndTyping(
+  env: Env,
+  messageId: string,
+): Promise<void> {
+  await send(env, "markRead", {
+    status: "read",
+    message_id: messageId,
+    typing_indicator: { type: "text" },
+  });
+}
+
+/** Pide la ubicación al cliente con un botón nativo de WhatsApp. */
+export async function sendLocationRequest(
+  env: Env,
+  to: string,
+  body: string,
+): Promise<void> {
+  await send(env, "location_request", {
+    to,
+    type: "interactive",
+    interactive: {
+      type: "location_request_message",
+      body: { text: body },
+      action: { name: "send_location" },
+    },
+  });
 }

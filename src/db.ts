@@ -18,6 +18,7 @@ export interface Pedido {
   articulos: string; // JSON del carrito
   total: number; // pesos
   estado: EstadoPedido;
+  entrega?: string | null; // JSON de la entrega (puede faltar en pedidos viejos)
 }
 
 const ESQUEMA = `
@@ -27,7 +28,8 @@ CREATE TABLE IF NOT EXISTS pedidos (
   telefono TEXT NOT NULL,
   articulos TEXT NOT NULL,
   total INTEGER NOT NULL,
-  estado TEXT NOT NULL
+  estado TEXT NOT NULL,
+  entrega TEXT
 );`;
 
 // Se crea la tabla una vez por isolate; es barato y evita que Sergio
@@ -36,6 +38,13 @@ let esquemaListo = false;
 async function prepararEsquema(db: D1Database): Promise<void> {
   if (esquemaListo) return;
   await db.exec(ESQUEMA.replace(/\n/g, " ").trim());
+  // Migración para bases creadas antes de que existiera la columna.
+  // Falla sin consecuencias si la columna ya está.
+  try {
+    await db.exec("ALTER TABLE pedidos ADD COLUMN entrega TEXT");
+  } catch {
+    /* la columna ya existe */
+  }
   esquemaListo = true;
 }
 
@@ -59,6 +68,7 @@ export async function guardarPedido(
   telefono: string,
   cart: CartItem[],
   estado: EstadoPedido,
+  entrega?: unknown,
 ): Promise<void> {
   if (!env.DB) {
     console.warn("Sin binding D1: el pedido no se guardó (solo WhatsApp).");
@@ -68,8 +78,8 @@ export async function guardarPedido(
     await prepararEsquema(env.DB);
     const total = cart.reduce((s, i) => s + (i.priceMXN ?? 0) * i.qty, 0);
     await env.DB.prepare(
-      `INSERT INTO pedidos (folio, creado_en, telefono, articulos, total, estado)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO pedidos (folio, creado_en, telefono, articulos, total, estado, entrega)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
     )
       .bind(
         folio,
@@ -78,6 +88,7 @@ export async function guardarPedido(
         JSON.stringify(cart),
         total,
         estado,
+        entrega ? JSON.stringify(entrega) : null,
       )
       .run();
   } catch (err) {
@@ -105,7 +116,7 @@ export async function obtenerPedido(
   if (!env.DB) return null;
   await prepararEsquema(env.DB);
   const fila = await env.DB.prepare(
-    `SELECT folio, creado_en, telefono, articulos, total, estado
+    `SELECT folio, creado_en, telefono, articulos, total, estado, entrega
      FROM pedidos WHERE folio = ?`,
   )
     .bind(folio)
@@ -117,7 +128,7 @@ export async function listarPedidos(env: Env, limite = 100): Promise<Pedido[]> {
   if (!env.DB) return [];
   await prepararEsquema(env.DB);
   const { results } = await env.DB.prepare(
-    `SELECT folio, creado_en, telefono, articulos, total, estado
+    `SELECT folio, creado_en, telefono, articulos, total, estado, entrega
      FROM pedidos ORDER BY creado_en DESC LIMIT ?`,
   )
     .bind(limite)

@@ -17,6 +17,24 @@ import { sendText } from "./whatsapp";
 const HORA_MS = 60 * 60 * 1000;
 
 export class Conversation extends DurableObject<Env> {
+  /**
+   * ¿Ya procesamos este mensaje? Meta reintenta la entrega de un webhook
+   * hasta por 7 días si no recibe un 200, y los reintentos llegan a todas
+   * las apps suscritas — o sea, pueden llegar duplicados. Sin este filtro,
+   * un "Finalizar pedido" repetido generaría dos pedidos y dos cobros.
+   *
+   * Devuelve true si es repetido (hay que ignorarlo).
+   */
+  async yaProcesado(messageId: string): Promise<boolean> {
+    const vistos = (await this.ctx.storage.get<string[]>("vistos")) ?? [];
+    if (vistos.includes(messageId)) return true;
+    // Se conservan los últimos 30: suficiente para cubrir los reintentos
+    // sin que la lista crezca sin control.
+    vistos.push(messageId);
+    await this.ctx.storage.put("vistos", vistos.slice(-30));
+    return false;
+  }
+
   async load(): Promise<Session> {
     const saved = await this.ctx.storage.get<Session>("session");
     return saved ?? { step: "MENU", cart: [], updatedAt: 0 };

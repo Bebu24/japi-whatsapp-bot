@@ -1,4 +1,4 @@
-# Bot de pedidos por WhatsApp — Demo vendible (v1.3.1)
+# Bot de pedidos por WhatsApp — Demo vendible (v1.4)
 
 Bot de pedidos por WhatsApp: menú → catálogo → carrito → total → cierre
 (link de pago Stripe en modo test, o "pedido recibido" estilo funnel).
@@ -162,6 +162,23 @@ Un producto sin `imagen` se muestra sin foto, sin romper nada.
 > ⚠️ La foto de "Lata de regalo" está prestada de la lata navideña del sitio,
 > recortada para quitar la tapa. Aun así se ven motivos de Navidad. Sustituir
 > por una foto propia antes de vender.
+
+## Datos de entrega
+
+Antes de cobrar, el bot pregunta *A domicilio* o *Recojo yo*. Si elige
+domicilio, pide la ubicación con el botón nativo de WhatsApp (el cliente
+manda su pin); también acepta la dirección escrita a mano.
+
+La ubicación aparece como enlace a Google Maps en el aviso al negocio y en
+el panel. Se desactiva con `pedirEntrega: false` en `src/site.ts`.
+
+## Mensajes duplicados
+
+Meta reintenta la entrega de un webhook hasta por 7 días si no recibe un
+200, y los reintentos llegan a todas las apps suscritas — pueden llegar
+duplicados. El bot guarda los últimos 30 `message.id` por conversación y
+descarta los repetidos. **Sin esto, un "Finalizar pedido" reintentado
+generaría dos pedidos y dos cobros.**
 
 ## Duración de la sesión y pedido abandonado
 
@@ -368,7 +385,6 @@ escribe **hola** al número de prueba. Debe responder el menú con botones.
   (requiere ser Meta Tech Provider).
 
 **Mejoras pendientes:**
-- **Datos de entrega**: dirección y fecha, después de pagar.
 - **Mensajes con foto o audio**: hoy el bot los trata como vacíos y repite el
   menú. En obleas personalizadas, mandar una imagen de referencia es probable.
 - **Alerta de caída**: si el token expira, nadie se entera hasta que un
@@ -376,6 +392,8 @@ escribe **hola** al número de prueba. Debe responder el menú con botones.
 
 ## Historial
 
+- **v1.4** — Datos de entrega con ubicación nativa; indicador "escribiendo…";
+  descarte de webhooks duplicados.
 - **v1.3.1** — Lista completa de sabores de gomitas (7).
 - **v1.3** — Sabores en gomitas; recordatorio de pedido abandonado a las 3 h;
   el catálogo avisa que el pedido sigue guardado.
