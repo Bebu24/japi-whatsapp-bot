@@ -9,7 +9,7 @@ export const SITE = {
   nombre: "Japi",
   nombreLargo: "Japi — Obleas y dulces tradicionales",
   color: "#e07a3f",
-  prefijoPedido: "JP", // folios: JP-4K7M2X
+  prefijoPedido: "JP", // números de pedido: JP-4K7M2X
 
   // Zona horaria IANA para el horario de atención.
   zonaHoraria: "America/Mexico_City",
@@ -65,6 +65,13 @@ export const TEXTOS = {
     "Este es nuestro catálogo 🍬 Elige un producto para agregarlo a tu pedido:",
   catalogoBoton: "Ver productos",
   catalogoNotaPrecios: "\n\n_Precios de demostración._",
+
+  pedirVariante: "Elige el {etiqueta} que quieres:",
+
+  carritoQuitar: "Quitar algo",
+  quitarPregunta: "¿Qué quieres quitar de tu pedido?",
+  quitarBoton: "Ver mi pedido",
+  quitarConfirmado: "Listo, quité *{articulo}* de tu pedido. 👍",
 
   pedirCantidad: "¿Cuántos quieres? Toca una opción o escribe el número.",
   cantidadInvalida: "No entendí la cantidad 😅 Escribe solo el número, por ejemplo: 2",

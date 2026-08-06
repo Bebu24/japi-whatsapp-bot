@@ -3,7 +3,7 @@
 //
 // Todos los textos viven en src/site.ts (TEXTOS). Aquí solo hay lógica.
 
-import { CATALOG, findProduct, formatMXN, imagenUrl } from "./catalog";
+import { CATALOG, findProduct, formatMXN, imagenUrl, type Product } from "./catalog";
 import { guardarPedido, nuevoFolio } from "./db";
 import { estaAbierto, proximaApertura } from "./hours";
 import { notifyBusiness } from "./notify";
@@ -52,6 +52,10 @@ export async function handleMessage(env: Env, msg: Incoming): Promise<void> {
       return handleQty(env, msg.from, input, session);
     case "CUSTOM":
       return handleCustom(env, msg.from, input, session);
+    case "VARIANT":
+      return handleVariant(env, msg.from, input, session);
+    case "REMOVE":
+      return handleRemove(env, msg.from, input, session);
     case "CART":
       return handleCart(env, msg.from, input, session);
     case "PAYMENT":
@@ -180,6 +184,16 @@ async function handleBrowsing(
     ]);
   }
   session.pendingProductId = product.id;
+  session.pendingVariant = undefined;
+
+  // Si el producto tiene variantes (p. ej. sabor), se elige antes que la
+  // cantidad: cada unidad es de un solo sabor.
+  if (product.variantes) {
+    session.step = "VARIANT";
+    await saveSession(env, to, session);
+    return preguntarVariante(env, to, product);
+  }
+
   session.step = "QTY";
   await saveSession(env, to, session);
 
@@ -190,6 +204,51 @@ async function handleBrowsing(
     env,
     to,
     `*${product.name}*\n${product.description}${precio}\n\n${TEXTOS.pedirCantidad}`,
+    [
+      { id: "qty-1", title: "1" },
+      { id: "qty-2", title: "2" },
+      { id: "qty-3", title: "3" },
+    ],
+    imagenUrl(env.PUBLIC_BASE_URL, product),
+  );
+}
+
+function preguntarVariante(env: Env, to: string, product: Product) {
+  const v = product.variantes!;
+  return sendList(
+    env,
+    to,
+    `*${product.name}*\n${product.description}\n\n${TEXTOS.pedirVariante.replace("{etiqueta}", v.etiqueta.toLowerCase())}`,
+    v.etiqueta,
+    v.opciones.map((op, i) => ({ id: `var-${i}`, title: op.slice(0, 24) })),
+  );
+}
+
+async function handleVariant(
+  env: Env,
+  to: string,
+  input: string,
+  session: Session,
+): Promise<void> {
+  const product = session.pendingProductId
+    ? findProduct(session.pendingProductId)
+    : undefined;
+  if (!product?.variantes) return sendWelcome(env, to);
+
+  const m = input.match(/^var-(\d+)$/);
+  const opcion = m ? product.variantes.opciones[Number(m[1])] : undefined;
+  if (!opcion) return preguntarVariante(env, to, product);
+
+  session.pendingVariant = opcion;
+  session.step = "QTY";
+  await saveSession(env, to, session);
+
+  const precio =
+    product.priceMXN !== null ? `\nPrecio: ${formatMXN(product.priceMXN)}` : "";
+  return sendButtons(
+    env,
+    to,
+    `*${product.name}* — ${opcion}${precio}\n\n${TEXTOS.pedirCantidad}`,
     [
       { id: "qty-1", title: "1" },
       { id: "qty-2", title: "2" },
@@ -220,11 +279,13 @@ async function handleQty(
     return sendText(
       env,
       to,
-      `¡Va! ${qty} × *${product.name}* ✏️\n\n${TEXTOS.pedirPersonalizacion}`,
+      `¡Va! ${qty} × *${product.name}* ✏️\n\n` +
+        (product.promptPersonalizacion ?? TEXTOS.pedirPersonalizacion),
     );
   }
 
-  addToCart(session, product.id, product.name, qty);
+  addToCart(session, product.id, product.name, qty, undefined, session.pendingVariant);
+  session.pendingVariant = undefined;
   session.step = "CART";
   await saveSession(env, to, session);
   return askCartNext(env, to, session);
@@ -244,9 +305,10 @@ async function handleCustom(
   if (!product) return sendWelcome(env, to);
   if (!input) return sendText(env, to, TEXTOS.personalizacionVacia);
 
-  addToCart(session, product.id, product.name, qty, input);
+  addToCart(session, product.id, product.name, qty, input, session.pendingVariant);
   session.pendingProductId = undefined;
   session.pendingQty = undefined;
+  session.pendingVariant = undefined;
   session.step = "CART";
   await saveSession(env, to, session);
   return askCartNext(env, to, session);
@@ -263,7 +325,65 @@ async function handleCart(
     await saveSession(env, to, session);
     return sendCatalog(env, to);
   }
+  if (input === "quitar") {
+    session.step = "REMOVE";
+    await saveSession(env, to, session);
+    return preguntarQueQuitar(env, to, session);
+  }
   if (input === "finalizar") return finishOrder(env, to, session);
+  return askCartNext(env, to, session);
+}
+
+function preguntarQueQuitar(env: Env, to: string, session: Session) {
+  return sendList(
+    env,
+    to,
+    TEXTOS.quitarPregunta,
+    TEXTOS.quitarBoton,
+    [
+      ...session.cart.map((item, i) => ({
+        id: `del-${i}`,
+        title: `${item.qty} × ${item.name}`.slice(0, 24),
+        description: [item.variant, item.note].filter(Boolean).join(" · ").slice(0, 72),
+      })),
+      { id: "del-cancelar", title: "No quitar nada" },
+    ],
+  );
+}
+
+async function handleRemove(
+  env: Env,
+  to: string,
+  input: string,
+  session: Session,
+): Promise<void> {
+  if (input === "del-cancelar") {
+    session.step = "CART";
+    await saveSession(env, to, session);
+    return askCartNext(env, to, session);
+  }
+
+  const m = input.match(/^del-(\d+)$/);
+  const i = m ? Number(m[1]) : -1;
+  if (i < 0 || i >= session.cart.length) return preguntarQueQuitar(env, to, session);
+
+  const [quitado] = session.cart.splice(i, 1);
+  session.step = "CART";
+  await saveSession(env, to, session);
+
+  await sendText(
+    env,
+    to,
+    TEXTOS.quitarConfirmado.replace("{articulo}", `${quitado.qty} × ${quitado.name}`),
+  );
+
+  // Si el pedido quedó vacío, se vuelve al catálogo en vez de mostrar
+  // un carrito sin nada.
+  if (session.cart.length === 0) {
+    session.step = "BROWSING";
+    await saveSession(env, to, session);
+    return sendCatalog(env, to);
+  }
   return askCartNext(env, to, session);
 }
 
@@ -305,6 +425,16 @@ async function handleFlowReply(
 
   // La personalización solo se guarda si el producto la admite: el campo
   // del formulario es único para todos los productos.
+  // El formulario no incluye variantes: si el producto las tiene, se
+  // preguntan enseguida en el chat.
+  if (product.variantes) {
+    session.pendingProductId = product.id;
+    session.pendingQty = qty;
+    session.step = "VARIANT";
+    await saveSession(env, to, session);
+    return preguntarVariante(env, to, product);
+  }
+
   addToCart(session, product.id, product.name, qty, product.customizable ? nota : undefined);
   session.step = "CART";
   await saveSession(env, to, session);
@@ -358,7 +488,7 @@ async function cobrarConTarjeta(env: Env, to: string, session: Session): Promise
   await sendCtaUrl(
     env,
     to,
-    `${cartSummary(session)}\n\n📄 Folio: *${folio}*\n\n${TEXTOS.pagarInstruccion}`,
+    `${cartSummary(session)}\n\n📄 Número de pedido: *${folio}*\n\n${TEXTOS.pagarInstruccion}`,
     TEXTOS.pagarBoton,
     link,
     TEXTOS.pagarPie,
@@ -380,7 +510,7 @@ async function cobrarPorTransferencia(
   await sendText(
     env,
     to,
-    `${cartSummary(session)}\n\n📄 Folio: *${folio}*\n\n` +
+    `${cartSummary(session)}\n\n📄 Número de pedido: *${folio}*\n\n` +
       `🏦 *Datos para tu transferencia*\n` +
       `Banco: ${banco}\n` +
       `CLABE: ${clabe}\n` +
@@ -400,7 +530,7 @@ async function cerrarSinCobro(env: Env, to: string, session: Session): Promise<v
   await sendText(
     env,
     to,
-    `${cartSummary(session)}\n\n📄 Folio: *${folio}*\n\n${TEXTOS.pedidoRecibido}`,
+    `${cartSummary(session)}\n\n📄 Número de pedido: *${folio}*\n\n${TEXTOS.pedidoRecibido}`,
   );
   await notifyBusiness(env, to, session, "por confirmar", folio);
   await resetSession(env, to);
@@ -414,11 +544,13 @@ function addToCart(
   name: string,
   qty: number,
   note?: string,
+  variant?: string,
 ): void {
   const product = findProduct(productId);
-  // Dos personalizaciones distintas del mismo producto son líneas separadas.
+  // Dos personalizaciones o dos sabores distintos del mismo producto son
+  // líneas separadas del pedido.
   const existing = session.cart.find(
-    (i) => i.productId === productId && i.note === note,
+    (i) => i.productId === productId && i.note === note && i.variant === variant,
   );
   if (existing) existing.qty += qty;
   else
@@ -428,14 +560,25 @@ function addToCart(
       priceMXN: product?.priceMXN ?? null,
       qty,
       note,
+      variant,
     });
 }
 
 function askCartNext(env: Env, to: string, session: Session) {
-  return sendButtons(env, to, `${cartSummary(session)}\n\n${TEXTOS.carritoPregunta}`, [
+  const botones: { id: string; title: string }[] = [
     { id: "agregar-mas", title: TEXTOS.carritoAgregar },
     { id: "finalizar", title: TEXTOS.carritoFinalizar },
-  ]);
+  ];
+  // El botón de quitar solo aparece si hay algo que quitar.
+  if (session.cart.length > 0) {
+    botones.splice(1, 0, { id: "quitar", title: TEXTOS.carritoQuitar });
+  }
+  return sendButtons(
+    env,
+    to,
+    `${cartSummary(session)}\n\n${TEXTOS.carritoPregunta}`,
+    botones,
+  );
 }
 
 function totalPedido(session: Session): number {
@@ -445,8 +588,9 @@ function totalPedido(session: Session): number {
 function cartSummary(session: Session): string {
   const lines = session.cart.map((i) => {
     const precio = i.priceMXN !== null ? ` — ${formatMXN(i.qty * i.priceMXN)}` : "";
+    const sabor = i.variant ? ` (${i.variant})` : "";
     const nota = i.note ? `\n   ✏️ "${i.note}"` : "";
-    return `• ${i.qty} × ${i.name}${precio}${nota}`;
+    return `• ${i.qty} × ${i.name}${sabor}${precio}${nota}`;
   });
   const total = totalPedido(session);
   const pie =

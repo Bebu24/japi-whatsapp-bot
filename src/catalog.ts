@@ -30,6 +30,18 @@ export interface Product {
   // Archivo en public/products/ (JPEG o PNG: WhatsApp no acepta WebP).
   // Si se omite, el producto se muestra sin foto — no se inventa ninguna.
   imagen?: string;
+
+  // Variantes que el cliente debe elegir (p. ej. sabor). Cada unidad del
+  // producto es de una sola variante: 2 bolsas de sabores distintos son
+  // dos líneas del pedido.
+  variantes?: {
+    etiqueta: string; // "Sabor", "Color"…
+    opciones: string[];
+  };
+
+  // Pregunta de personalización propia del producto. Si se omite, se usa
+  // la genérica de TEXTOS.pedirPersonalizacion (mensaje + ocasión).
+  promptPersonalizacion?: string;
 }
 
 export const CATALOG: Product[] = [
@@ -59,6 +71,11 @@ export const CATALOG: Product[] = [
     priceMXN: 55,
     customizable: false,
     imagen: "churritos-de-sabores.jpg",
+    // Una bolsa = un sabor.
+    variantes: {
+      etiqueta: "Sabor",
+      opciones: ["Sal y limón", "Nopal", "Quesito", "Chipotle", "Habanero"],
+    },
   },
   {
     id: "galletas-de-chocolate",
@@ -94,6 +111,10 @@ export const CATALOG: Product[] = [
     description: "Lata temática con surtido de dulces y obleas personalizadas.",
     priceMXN: 320,
     customizable: true,
+    // ⚠️ Foto prestada de la lata navideña del sitio, recortada para quitar
+    // la tapa. Aun así se ven motivos de Navidad (Santas en el borde, oblea
+    // de "Felices fiestas"). Reemplazar en cuanto haya foto propia.
+    imagen: "lata-de-regalo.jpg",
   },
   {
     id: "temporada-fiestas-patrias",
@@ -111,6 +132,9 @@ export const CATALOG: Product[] = [
     description: "Decoradas de Día de Muertos, personalizables con nombre.",
     priceMXN: 160,
     customizable: true,
+    // Estas llevan nombre, no mensaje de ocasión.
+    promptPersonalizacion:
+      "¿Qué nombre quieres en tus obleas? ✏️ (por ejemplo, el de la persona que recuerdas)",
     imagen: "obleas-temporada-de-muertos.jpg",
   },
   {

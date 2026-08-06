@@ -1,4 +1,4 @@
-# Bot de pedidos por WhatsApp — Demo vendible (v1.1)
+# Bot de pedidos por WhatsApp — Demo vendible (v1.2)
 
 Bot de pedidos por WhatsApp: menú → catálogo → carrito → total → cierre
 (link de pago Stripe en modo test, o "pedido recibido" estilo funnel).
@@ -123,6 +123,30 @@ todos los productos. Si el cliente lo llena en un producto que no la admite,
 el bot lo avisa en el chat en vez de ignorarlo. Ocultarlo según el producto
 requeriría un Flow con endpoint cifrado (RSA), bastante más complejo.
 
+## Variantes (sabor, color…)
+
+Un producto puede pedir que el cliente elija una variante antes de la
+cantidad. Se declara en `src/catalog.ts`:
+
+```ts
+variantes: {
+  etiqueta: "Sabor",
+  opciones: ["Sal y limón", "Nopal", "Quesito", "Chipotle", "Habanero"],
+},
+```
+
+Cada unidad es de una sola variante: 2 bolsas de chipotle y 1 de nopal son
+**dos líneas** del pedido. Dos elecciones iguales se suman.
+
+*(Hoy solo los churritos las usan. Las gomitas también son de sabores, pero
+el sitio de Japi los lista como "… y más", así que faltaría la lista completa.)*
+
+## Personalización por producto
+
+Por defecto el bot pide mensaje **y** ocasión. Un producto puede tener su
+propia pregunta con `promptPersonalizacion` — por ejemplo, las obleas de Día
+de Muertos solo piden el nombre.
+
 ## Fotos de producto
 
 Van en `public/products/` y se sirven desde el propio Worker
@@ -134,8 +158,11 @@ de cantidad.
 > fotos del sitio de Japi (WebP) se convirtieron a JPEG, redimensionadas a
 > 1000 px y calidad 82.
 
-Un producto sin `imagen` se muestra sin foto, sin romper nada. *(Hoy: "Lata
-de regalo", porque el sitio de Japi no tiene foto propia de ese producto.)*
+Un producto sin `imagen` se muestra sin foto, sin romper nada.
+
+> ⚠️ La foto de "Lata de regalo" está prestada de la lata navideña del sitio,
+> recortada para quitar la tapa. Aun así se ven motivos de Navidad. Sustituir
+> por una foto propia antes de vender.
 
 ## Horario de atención
 
@@ -332,6 +359,8 @@ escribe **hola** al número de prueba. Debe responder el menú con botones.
 
 ## Historial
 
+- **v1.2** — Variantes de sabor; personalización por producto; opción de
+  quitar artículos del pedido.
 - **v1.1** — Respaldo automático a lista si el Flow falla; los botones del
   menú funcionan también desde el catálogo (ya no hay callejón sin salida).
 - **v1.0** — Formulario nativo con WhatsApp Flows: producto, cantidad y

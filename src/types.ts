@@ -58,6 +58,8 @@ export type Step =
   | "QTY" // eligió producto, falta cantidad
   | "CUSTOM" // producto personalizable: falta el texto/ocasión
   | "CART" // tiene pedido, decide agregar más o finalizar
+  | "VARIANT" // eligiendo sabor/variante
+  | "REMOVE" // eligiendo qué quitar del pedido
   | "PAYMENT" // eligiendo método de pago
   | "HUMAN"; // pidió hablar con una persona: el bot se calla
 
@@ -67,12 +69,14 @@ export interface CartItem {
   priceMXN: number | null; // null = a cotizar (todo Japi hoy)
   qty: number;
   note?: string; // personalización: mensaje/nombre/ocasión
+  variant?: string; // sabor u otra variante elegida
 }
 
 export interface Session {
   step: Step;
   pendingProductId?: string;
   pendingQty?: number;
+  pendingVariant?: string;
   cart: CartItem[];
   updatedAt: number;
 }

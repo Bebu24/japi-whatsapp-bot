@@ -96,7 +96,7 @@ export async function notifyBusiness(
   await sendText(
     env,
     destino,
-    `🔔 *Pedido nuevo* (${estado})${folio ? `\n📄 Folio: ${folio}` : ""}\n\nCliente: wa.me/${customerPhone}\n\n${lineas.join("\n")}\n\n*Total: ${totalTexto}*\n\n_Precios de demostración._`,
+    `🔔 *Pedido nuevo* (${estado})${folio ? `\n📄 Pedido: ${folio}` : ""}\n\nCliente: wa.me/${customerPhone}\n\n${lineas.join("\n")}\n\n*Total: ${totalTexto}*\n\n_Precios de demostración._`,
   );
 }
 
@@ -115,6 +115,6 @@ export async function confirmarPagoManual(
     env,
     telefonoCliente,
     `✅ *¡Pago confirmado!* Recibimos tu pago de ${formatMXN(total)}.\n\n` +
-      `📄 Folio: *${folio}*\n\n${TEXTOS.pagoConfirmado}`,
+      `📄 Número de pedido: *${folio}*\n\n${TEXTOS.pagoConfirmado}`,
   );
 }

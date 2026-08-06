@@ -180,7 +180,7 @@ export function paginaPedidos(pedidos: Pedido[], hayDB: boolean): string {
   ${
     pedidos.length
       ? `<div class="contenedor"><table>
-    <thead><tr><th>Folio</th><th>Cliente</th><th>Artículos</th><th>Total</th><th>Estado</th><th>Acción</th></tr></thead>
+    <thead><tr><th>N.º de pedido</th><th>Cliente</th><th>Artículos</th><th>Total</th><th>Estado</th><th>Acción</th></tr></thead>
     <tbody>${filas}</tbody></table></div>`
       : vacio
   }

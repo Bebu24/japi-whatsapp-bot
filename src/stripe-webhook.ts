@@ -88,7 +88,7 @@ async function confirmarPago(
     env,
     telefono,
     `✅ *¡Pago confirmado!* Recibimos tu pago${montoTexto ? ` de ${montoTexto}` : ""}.\n\n` +
-      `${folio ? `📄 Folio: *${folio}*\n\n` : ""}` +
+      `${folio ? `📄 Número de pedido: *${folio}*\n\n` : ""}` +
       `${pedido ? `🛒 ${pedido}\n\n` : ""}` +
       TEXTOS.pagoConfirmado,
   );
