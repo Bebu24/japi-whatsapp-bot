@@ -29,6 +29,8 @@ export interface Incoming {
   flowData?: Record<string, unknown>;
   /** Ubicación compartida por el cliente. */
   location?: { lat: number; lng: number; nombre?: string; direccion?: string };
+  /** Tipo de mensaje que el bot no puede procesar (audio, imagen…). */
+  unsupported?: string;
 }
 
 export async function handleMessage(env: Env, msg: Incoming): Promise<void> {
@@ -46,6 +48,11 @@ export async function handleMessage(env: Env, msg: Incoming): Promise<void> {
 
   const input = (msg.replyId ?? msg.text ?? "").trim();
   const lower = input.toLowerCase();
+
+  // Audio, imagen, sticker, etc.: se explica en vez de repetir el menú.
+  if (msg.unsupported) {
+    return responderNoSoportado(env, msg.from, msg.unsupported, session);
+  }
 
   // Una ubicación compartida solo tiene sentido en el paso de entrega.
   if (msg.location && session.step === "DELIVERY") {
@@ -132,7 +139,68 @@ async function handleMenu(
     // Coexistencia: el equipo contesta en este mismo chat.
     return sendText(env, to, TEXTOS.atencionHumana);
   }
+
+  // Un id de botón que existe en el bot pero no aplica a este paso: viene
+  // de un mensaje viejo (por ejemplo, de un pedido que ya se cerró).
+  if (esIdDeBoton(input)) {
+    return sendButtons(env, to, TEXTOS.botonExpirado, [
+      { id: "ver-catalogo", title: TEXTOS.menuVerCatalogo },
+      { id: "hablar", title: TEXTOS.menuHablar },
+    ]);
+  }
+
+  // Texto libre no reconocido: se ofrece el menú sin repetir la bienvenida
+  // completa, salvo que sea el primer mensaje de la conversación.
+  if (input && session.updatedAt > 0) {
+    return sendButtons(env, to, TEXTOS.noEntendi, [
+      { id: "ver-catalogo", title: TEXTOS.menuVerCatalogo },
+      { id: "hablar", title: TEXTOS.menuHablar },
+    ]);
+  }
+
   return sendWelcome(env, to);
+}
+
+/** ¿El texto parece el id de un botón o fila de lista del bot? */
+function esIdDeBoton(input: string): boolean {
+  return (
+    /^(qty|var|del|entrega|pago)-/.test(input) ||
+    ["agregar-mas", "finalizar", "quitar", "ver-catalogo", "hablar"].includes(input)
+  );
+}
+
+async function responderNoSoportado(
+  env: Env,
+  to: string,
+  tipo: string,
+  session: Session,
+): Promise<void> {
+  // En atención humana el bot no interrumpe, ni siquiera para esto.
+  if (session.step === "HUMAN") return;
+
+  const texto =
+    tipo === "audio" || tipo === "voice"
+      ? TEXTOS.noSoportadoAudio
+      : tipo === "image" || tipo === "sticker" || tipo === "video"
+        ? TEXTOS.noSoportadoImagen
+        : TEXTOS.noSoportadoGenerico;
+
+  await sendText(env, to, texto);
+
+  // Si estaba a media captura de personalización, se le repite qué falta
+  // para que no quede colgado.
+  if (session.step === "CUSTOM") {
+    const product = session.pendingProductId
+      ? findProduct(session.pendingProductId)
+      : undefined;
+    if (product) {
+      await sendText(
+        env,
+        to,
+        product.promptPersonalizacion ?? TEXTOS.pedirPersonalizacion,
+      );
+    }
+  }
 }
 
 async function sendCatalog(

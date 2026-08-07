@@ -61,6 +61,21 @@ export const TEXTOS = {
   flowCuerpo:
     "Elige tu producto, la cantidad y tu personalización en un solo paso 🍬",
   flowBoton: "Armar pedido",
+  // Mensajes que el bot no puede procesar
+  noSoportadoAudio:
+    "Por ahora no puedo escuchar audios 🙈 Escríbeme tu mensaje o usa los " +
+    "botones y con gusto te ayudo.",
+  noSoportadoImagen:
+    "Por ahora no puedo ver imágenes 🙈 Si es una referencia para tu " +
+    "personalización, elige *Hablar con Japi* y mándasela al equipo.",
+  noSoportadoGenerico:
+    "No puedo abrir ese tipo de mensaje 🙈 Escríbeme o usa los botones.",
+
+  // El cliente tocó un botón de un mensaje viejo (un pedido ya cerrado).
+  botonExpirado:
+    "Ese botón es de un pedido anterior y ya no está disponible ⏳\n\n" +
+    "¿Empezamos uno nuevo?",
+
   noEntendi:
     "No entendí esa opción 😅 ¿Qué te gustaría hacer?",
 

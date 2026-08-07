@@ -1,4 +1,4 @@
-# Bot de pedidos por WhatsApp — Demo vendible (v1.4)
+# Bot de pedidos por WhatsApp — Demo vendible (v1.4.1)
 
 Bot de pedidos por WhatsApp: menú → catálogo → carrito → total → cierre
 (link de pago Stripe en modo test, o "pedido recibido" estilo funnel).
@@ -171,6 +171,19 @@ manda su pin); también acepta la dirección escrita a mano.
 
 La ubicación aparece como enlace a Google Maps en el aviso al negocio y en
 el panel. Se desactiva con `pedirEntrega: false` en `src/site.ts`.
+
+## Mensajes que el bot no procesa
+
+**Audio, imagen, sticker, video, documento, contacto y reacción** reciben una
+respuesta específica ("no puedo escuchar audios, escríbeme o usa los botones")
+en vez de repetir el menú en silencio. Si el cliente estaba a media captura de
+personalización, el bot le repite qué falta para que no quede colgado.
+
+Los **emojis son texto** y se procesan normal.
+
+**Botones de mensajes viejos:** el chat conserva los botones de pedidos ya
+cerrados y siguen siendo tocables. El bot los reconoce y responde "ese botón
+es de un pedido anterior", en vez de mandar la bienvenida sin explicación.
 
 ## Mensajes duplicados
 
@@ -385,13 +398,13 @@ escribe **hola** al número de prueba. Debe responder el menú con botones.
   (requiere ser Meta Tech Provider).
 
 **Mejoras pendientes:**
-- **Mensajes con foto o audio**: hoy el bot los trata como vacíos y repite el
-  menú. En obleas personalizadas, mandar una imagen de referencia es probable.
 - **Alerta de caída**: si el token expira, nadie se entera hasta que un
   cliente se queja.
 
 ## Historial
 
+- **v1.4.1** — Respuesta específica a audios/imágenes/stickers; los botones de
+  pedidos ya cerrados se reconocen como expirados.
 - **v1.4** — Datos de entrega con ubicación nativa; indicador "escribiendo…";
   descarte de webhooks duplicados.
 - **v1.3.1** — Lista completa de sabores de gomitas (7).

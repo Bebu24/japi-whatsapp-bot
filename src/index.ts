@@ -227,7 +227,16 @@ function extractMessage(body: unknown): (Incoming & { messageId?: string }) | nu
         }
       }
     }
-    // Otros tipos (audio, imagen, sticker…): responder con ayuda genérica.
+    // Tipos que el bot no procesa: se informa cuál llegó, para responder
+    // algo específico en vez de repetir el menú en silencio.
+    const noSoportados = [
+      "audio", "image", "sticker", "video", "document",
+      "contacts", "voice", "reaction",
+    ];
+    if (noSoportados.includes(m.type)) {
+      return { ...base, unsupported: m.type as string };
+    }
+
     return { ...base, text: "" };
   } catch {
     return null;
