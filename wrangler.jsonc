@@ -25,13 +25,13 @@
   // (nombre sugerido: japi-bot-pedidos) → copiar el Database ID →
   // descomentar el bloque de abajo y pegarlo. La tabla se crea sola.
   //
-  // "d1_databases": [
-  //   {
-  //     "binding": "DB",
-  //     "database_name": "japi-bot-pedidos",
-  //     "database_id": "PEGAR_AQUI_EL_ID_DE_D1"
-  //   }
-  // ],
+  "d1_databases": [ 
+    { 
+      "binding": "DB", 
+      "database_name": "japi-bot-pedidos", 
+      "database_id": "22b0535a-c788-4db4-9f7a-c7062a5deaf8" 
+      } 
+    ],
 
   // Registra la clase con almacenamiento SQLite (variante del plan gratuito).
   "migrations": [
