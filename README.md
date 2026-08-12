@@ -1,4 +1,4 @@
-# Bot de pedidos por WhatsApp — Demo vendible (v1.5)
+# Bot de pedidos por WhatsApp — Demo vendible (v1.5.1)
 
 Bot de pedidos por WhatsApp: menú → catálogo → carrito → total → cierre
 (link de pago Stripe en modo test, o "pedido recibido" estilo funnel).
@@ -203,6 +203,22 @@ precio ni prometer una entrega.
 
 Las **preguntas** ("¿hacen envíos a Silao?") no se responden con IA: se
 derivan a *Hablar con el negocio*. El bot nunca improvisa información.
+
+### Dónde se intenta
+
+En los pasos **MENU, BROWSING y CART** — donde el cliente razonablemente
+escribiría un pedido. **Nunca** en el paso de personalización (ahí el texto
+*es* el mensaje de la oblea) ni en atención humana. Los botones y las filas
+de lista jamás pasan por la IA.
+
+### Diagnóstico
+
+Cada intento deja rastro en Observability → Events:
+
+- `[ai] no se usa — AI_ENABLED="false" binding=true` → está apagada
+- `[ai] no se usa — AI_ENABLED="true" binding=false` → falta el bloque `ai`
+  en `wrangler.jsonc`
+- `[ai] "quiero 3 gomitas…" → 1 artículos, pregunta=false` → funcionó
 
 ### Costo
 
@@ -446,6 +462,8 @@ escribe **hola** al número de prueba. Debe responder el menú con botones.
 
 ## Historial
 
+- **v1.5.1** — La IA se intenta en todos los pasos donde aplica (antes solo
+  desde el menú); logs de diagnóstico.
 - **v1.5** — Versión con IA activable por `AI_ENABLED`: interpreta pedidos
   escritos en lenguaje natural. El modelo solo extrae datos, nunca redacta.
 - **v1.4.1** — Respuesta específica a audios/imágenes/stickers; los botones de

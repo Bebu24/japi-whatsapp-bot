@@ -81,7 +81,7 @@
 
     // Plantilla aprobada por Meta para el aviso (ver README §Aviso).
     // Déjala vacía para probar con texto libre dentro de la ventana de 24 h.
-    "NOTIFY_TEMPLATE_NAME": "Después de 24 horas el carrito será borrado",
+    "NOTIFY_TEMPLATE_NAME": "",
     "NOTIFY_TEMPLATE_LANG": "es_MX"
   }
 

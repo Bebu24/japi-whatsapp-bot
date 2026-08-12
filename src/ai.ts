@@ -41,7 +41,13 @@ export async function interpretar(
   env: Env,
   mensaje: string,
 ): Promise<Interpretacion | null> {
-  if (env.AI_ENABLED !== "true" || !env.AI) return null;
+  if (env.AI_ENABLED !== "true" || !env.AI) {
+    // Diagnóstico: distingue "apagada a propósito" de "binding ausente".
+    console.log(
+      `[ai] no se usa — AI_ENABLED="${env.AI_ENABLED}" binding=${Boolean(env.AI)}`,
+    );
+    return null;
+  }
 
   // Mensajes muy cortos no valen la llamada: "hola", "1", "ok".
   if (mensaje.trim().length < 6) return null;
@@ -81,7 +87,13 @@ Reglas:
     })) as { response?: string };
 
     const crudo = respuesta?.response ?? "";
-    return validar(crudo);
+    const lectura = validar(crudo);
+    console.log(
+      `[ai] "${mensaje.slice(0, 40)}" → ${
+        lectura ? `${lectura.articulos.length} artículos, pregunta=${lectura.esPregunta}` : "sin lectura"
+      }`,
+    );
+    return lectura;
   } catch (err) {
     console.error("error de IA (se ignora y sigue el flujo normal)", err);
     return null;

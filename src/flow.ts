@@ -70,6 +70,21 @@ export async function handleMessage(env: Env, msg: Incoming): Promise<void> {
     return sendWelcome(env, msg.from);
   }
 
+  // Interpretación de lenguaje natural. Se intenta en los pasos donde el
+  // cliente razonablemente escribiría un pedido, y NUNCA en CUSTOM (ahí el
+  // texto ES la personalización) ni en HUMAN (el bot no interrumpe).
+  const pasosConIA = ["MENU", "BROWSING", "CART"];
+  if (
+    input &&
+    !msg.replyId && // los botones nunca pasan por la IA
+    !esIdDeBoton(input) &&
+    !findProduct(input) &&
+    pasosConIA.includes(session.step)
+  ) {
+    const entendido = await intentarConIA(env, msg.from, input, session);
+    if (entendido) return;
+  }
+
   switch (session.step) {
     case "HUMAN":
       // Una persona del negocio está atendiendo: el bot no interrumpe.
@@ -148,14 +163,6 @@ async function handleMenu(
       { id: "ver-catalogo", title: TEXTOS.menuVerCatalogo },
       { id: "hablar", title: TEXTOS.menuHablar },
     ]);
-  }
-
-  // Texto libre: antes de rendirse, se intenta interpretarlo con IA.
-  // Si AI_ENABLED no es "true", interpretar() devuelve null de inmediato
-  // y el bot se comporta como la versión clásica.
-  if (input) {
-    const entendido = await intentarConIA(env, to, input, session);
-    if (entendido) return;
   }
 
   // No se entendió: se ofrece el menú sin repetir la bienvenida completa,
