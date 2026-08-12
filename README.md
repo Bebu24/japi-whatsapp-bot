@@ -1,4 +1,4 @@
-# Bot de pedidos por WhatsApp — Demo vendible (v1.4.1)
+# Bot de pedidos por WhatsApp — Demo vendible (v1.5)
 
 Bot de pedidos por WhatsApp: menú → catálogo → carrito → total → cierre
 (link de pago Stripe en modo test, o "pedido recibido" estilo funnel).
@@ -171,6 +171,49 @@ manda su pin); también acepta la dirección escrita a mano.
 
 La ubicación aparece como enlace a Google Maps en el aviso al negocio y en
 el panel. Se desactiva con `pedirEntrega: false` en `src/site.ts`.
+
+## Las dos versiones del bot: `AI_ENABLED`
+
+Un solo interruptor en `wrangler.jsonc`:
+
+| Valor | Comportamiento |
+|---|---|
+| `"false"` | **Versión clásica.** Solo botones y listas. Texto libre → "no entendí". |
+| `"true"` | **Versión con IA.** Entiende mensajes escritos: *"quiero 3 bolsas de gomitas de toronja y 5 obleas que digan Feliz Cumple Ana"* arma el pedido completo. |
+
+Cambiarlo es editar una línea y hacer push. No hay dos bots ni dos repos.
+
+### Cómo funciona (y por qué es seguro)
+
+**El modelo NUNCA le escribe al cliente.** Su único trabajo es traducir el
+mensaje a datos estructurados. Todo lo que el cliente lee lo genera el código
+de siempre, con los precios de `catalog.ts` y los textos de `site.ts`.
+
+Toda salida del modelo se valida contra el catálogo real antes de usarse:
+
+- Producto que no existe → se descarta
+- Sabor que no existe para ese producto → se ignora y el bot lo pregunta por chat
+- Cantidad absurda o negativa → se normaliza a 1
+- Personalización en un producto que no la admite → se ignora
+- JSON inválido o texto conversacional → se descarta y sigue el flujo normal
+
+**Por qué importa:** en 2024 un tribunal condenó a Air Canada por una promesa
+que inventó su chatbot. Como aquí el modelo no redacta, no puede inventar un
+precio ni prometer una entrega.
+
+Las **preguntas** ("¿hacen envíos a Silao?") no se responden con IA: se
+derivan a *Hablar con el negocio*. El bot nunca improvisa información.
+
+### Costo
+
+Workers AI corre en la misma cuenta de Cloudflare: **10,000 neuronas gratis
+al día** (~200 interpretaciones), y después alrededor de **$0.55 USD por cada
+mil mensajes interpretados**. Solo se llama cuando el cliente escribe texto
+libre que no es un botón — un pedido hecho con botones no gasta nada.
+
+> Meta prohíbe desde enero de 2026 los asistentes de IA de propósito general
+> en WhatsApp. Un bot de pedidos que usa IA por dentro está permitido; un
+> "pregúntame lo que sea" no. Por eso las preguntas se derivan a un humano.
 
 ## Mensajes que el bot no procesa
 
@@ -403,6 +446,8 @@ escribe **hola** al número de prueba. Debe responder el menú con botones.
 
 ## Historial
 
+- **v1.5** — Versión con IA activable por `AI_ENABLED`: interpreta pedidos
+  escritos en lenguaje natural. El modelo solo extrae datos, nunca redacta.
 - **v1.4.1** — Respuesta específica a audios/imágenes/stickers; los botones de
   pedidos ya cerrados se reconocen como expirados.
 - **v1.4** — Datos de entrega con ubicación nativa; indicador "escribiendo…";

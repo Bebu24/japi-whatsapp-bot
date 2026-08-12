@@ -6,12 +6,20 @@ export interface Env {
   // Durable Object: una instancia de conversación por número de teléfono.
   CONVERSATIONS: DurableObjectNamespace<Conversation>;
 
+  // Modelo de lenguaje de Cloudflare. Solo se usa si AI_ENABLED === "true".
+  AI?: Ai;
+
   // Base D1 con el registro de pedidos. OPCIONAL: si no está configurada,
   // el bot funciona igual pero no guarda historial.
   DB?: D1Database;
 
   // Variables tipo "Text" (definidas en wrangler.jsonc)
   PHONE_NUMBER_ID: string;
+
+  // "true" = el bot entiende mensajes escritos en lenguaje natural.
+  // Cualquier otro valor = comportamiento clásico, solo botones y listas.
+  // Es el interruptor entre las dos versiones del bot.
+  AI_ENABLED?: string;
   ORDER_MODE: "stripe" | "whatsapp"; // "stripe" = cierra con link de pago
 
   // URL pública del Worker (sin barra final). A ella regresa el cliente

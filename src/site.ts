@@ -37,9 +37,9 @@ export const SITE = {
   // Datos para pago por transferencia (los llena el cliente).
   // Si banco/clabe están vacíos, el bot no ofrece esta opción.
   transferencia: {
-    banco: "BBVA",
-    clabe: "1234567890123456789",
-    titular: "Sergio Mora",
+    banco: "",
+    clabe: "",
+    titular: "",
   },
 } as const;
 
@@ -75,6 +75,14 @@ export const TEXTOS = {
   botonExpirado:
     "Ese botón es de un pedido anterior y ya no está disponible ⏳\n\n" +
     "¿Empezamos uno nuevo?",
+
+  // Versión con IA
+  iaEntendido: "Entendí esto de tu mensaje 👇",
+  iaParcial:
+    "Entendí parte de tu mensaje. Si falta algo, agrégalo desde el catálogo 🙂",
+  iaPregunta:
+    "Esa es una buena pregunta 🤔 Mejor te atiende una persona del equipo: " +
+    "toca *Hablar con Japi* y con gusto te responden.",
 
   noEntendi:
     "No entendí esa opción 😅 ¿Qué te gustaría hacer?",

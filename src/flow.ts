@@ -3,6 +3,7 @@
 //
 // Todos los textos viven en src/site.ts (TEXTOS). Aquí solo hay lógica.
 
+import { interpretar, type ArticuloDetectado } from "./ai";
 import { CATALOG, findProduct, formatMXN, imagenUrl, type Product } from "./catalog";
 import { guardarPedido, nuevoFolio } from "./db";
 import { estaAbierto, proximaApertura } from "./hours";
@@ -149,8 +150,16 @@ async function handleMenu(
     ]);
   }
 
-  // Texto libre no reconocido: se ofrece el menú sin repetir la bienvenida
-  // completa, salvo que sea el primer mensaje de la conversación.
+  // Texto libre: antes de rendirse, se intenta interpretarlo con IA.
+  // Si AI_ENABLED no es "true", interpretar() devuelve null de inmediato
+  // y el bot se comporta como la versión clásica.
+  if (input) {
+    const entendido = await intentarConIA(env, to, input, session);
+    if (entendido) return;
+  }
+
+  // No se entendió: se ofrece el menú sin repetir la bienvenida completa,
+  // salvo que sea el primer mensaje de la conversación.
   if (input && session.updatedAt > 0) {
     return sendButtons(env, to, TEXTOS.noEntendi, [
       { id: "ver-catalogo", title: TEXTOS.menuVerCatalogo },
@@ -159,6 +168,98 @@ async function handleMenu(
   }
 
   return sendWelcome(env, to);
+}
+
+/**
+ * Interpreta un mensaje escrito y arma el pedido.
+ * Devuelve true si logró hacer algo con él.
+ *
+ * El modelo solo entrega datos; todo lo que el cliente ve lo genera este
+ * código con los precios de catalog.ts y los textos de site.ts.
+ */
+async function intentarConIA(
+  env: Env,
+  to: string,
+  mensaje: string,
+  session: Session,
+): Promise<boolean> {
+  const lectura = await interpretar(env, mensaje);
+  if (!lectura) return false;
+
+  // Es una pregunta, no un pedido: se deriva a una persona en vez de
+  // improvisar una respuesta.
+  if (lectura.esPregunta && lectura.articulos.length === 0) {
+    await sendButtons(env, to, TEXTOS.iaPregunta, [
+      { id: "hablar", title: TEXTOS.menuHablar },
+      { id: "ver-catalogo", title: TEXTOS.menuVerCatalogo },
+    ]);
+    return true;
+  }
+
+  if (lectura.articulos.length === 0) return false;
+
+  // Se agregan los artículos completos; los que les falte algo se
+  // preguntan por chat como siempre.
+  const pendientes: ArticuloDetectado[] = [];
+
+  for (const art of lectura.articulos) {
+    const producto = findProduct(art.productId);
+    if (!producto) continue;
+
+    const faltaVariante = Boolean(producto.variantes) && !art.variante;
+    const faltaPersonalizacion = producto.customizable && !art.personalizacion;
+
+    if (faltaVariante || faltaPersonalizacion) {
+      pendientes.push(art);
+      continue;
+    }
+
+    addToCart(
+      session,
+      producto.id,
+      producto.name,
+      art.cantidad,
+      art.personalizacion,
+      art.variante,
+    );
+  }
+
+  // Nada quedó completo: se atiende el primero por el camino normal.
+  if (session.cart.length === 0 && pendientes.length > 0) {
+    const art = pendientes[0];
+    const producto = findProduct(art.productId)!;
+    session.pendingProductId = producto.id;
+    session.pendingQty = art.cantidad;
+    session.pendingVariant = art.variante;
+
+    if (producto.variantes && !art.variante) {
+      session.step = "VARIANT";
+      await saveSession(env, to, session);
+      await preguntarVariante(env, to, producto);
+      return true;
+    }
+    session.step = "CUSTOM";
+    await saveSession(env, to, session);
+    await sendText(
+      env,
+      to,
+      `¡Va! ${art.cantidad} × *${producto.name}* ✏️\n\n` +
+        (producto.promptPersonalizacion ?? TEXTOS.pedirPersonalizacion),
+    );
+    return true;
+  }
+
+  if (session.cart.length === 0) return false;
+
+  session.step = "CART";
+  await saveSession(env, to, session);
+  await sendText(
+    env,
+    to,
+    pendientes.length > 0 ? TEXTOS.iaParcial : TEXTOS.iaEntendido,
+  );
+  await askCartNext(env, to, session);
+  return true;
 }
 
 /** ¿El texto parece el id de un botón o fila de lista del bot? */

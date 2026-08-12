@@ -10,6 +10,12 @@
     "directory": "./public"
   },
 
+  // Modelo de lenguaje (Workers AI). No cuesta nada tenerlo declarado:
+  // solo se llama si AI_ENABLED es "true".
+  "ai": {
+    "binding": "AI"
+  },
+
   // Memoria de las conversaciones: un Durable Object por número de teléfono.
   "durable_objects": {
     "bindings": [
@@ -54,6 +60,11 @@
     // "whatsapp" = el pedido cierra con "el negocio te confirma".
     "ORDER_MODE": "stripe",
 
+    // ← EL INTERRUPTOR ENTRE LAS DOS VERSIONES DEL BOT.
+    // "true"  = entiende mensajes escritos ("quiero 3 gomitas de toronja")
+    // "false" = versión clásica, solo botones y listas
+    "AI_ENABLED": "true",
+
     // Formulario nativo (WhatsApp Flows). Vacío = lista interactiva normal.
     // El FLOW_ID se obtiene al crear el Flow en el panel de Meta (ver README).
     "FLOW_ID": "",
@@ -61,7 +72,7 @@
 
     // Número humano para "Hablar con el negocio" (formato 52XXXXXXXXXX).
     // Vacío = el equipo contesta en este mismo chat (escenario coexistencia).
-    "HUMAN_WHATSAPP": "",
+    "HUMAN_WHATSAPP": "524774636307",
 
     // Número que recibe el aviso de cada pedido (formato 52XXXXXXXXXX).
     // ⚠️ EN LA DEMO: el número de Sergio o de su socio. NUNCA el de Japi.
