@@ -157,42 +157,60 @@ async function probarModelo(
     );
   }
 
-  const modelo =
+  // Uno o varios modelos separados por coma:
+  //   /ai-test?model=@cf/a/b
+  //   /ai-test?model=@cf/a/b,@cf/c/d,@cf/e/f
+  const lista = (
     url.searchParams.get("model")?.trim() ||
     env.AI_MODEL?.trim() ||
-    "@cf/google/gemma-4-26b-a4b-it";
+    "@cf/google/gemma-4-26b-a4b-it"
+  )
+    .split(",")
+    .map((m) => m.trim())
+    .filter(Boolean)
+    .slice(0, 6); // tope: cada uno es una llamada real
 
   // Mensaje de prueba: la tarea REAL del bot, no un "di hola".
   const mensaje =
     url.searchParams.get("msg") ||
     "quiero 3 bolsas de gomitas de toronja y 5 obleas que digan Feliz Cumple Ana";
 
-  const inicio = Date.now();
+  const system = construirSystem();
 
-  try {
-    const crudo = await llamarModelo(env, modelo, construirSystem(), mensaje);
-    const lectura = validar(crudo);
+  const resultados = await Promise.all(
+    lista.map(async (modelo) => {
+      const inicio = Date.now();
+      try {
+        const crudo = await llamarModelo(env, modelo, system, mensaje);
+        const lectura = validar(crudo);
+        return {
+          modelo,
+          ms: Date.now() - inicio,
+          ok: Boolean(lectura && lectura.articulos.length > 0),
+          articulos: lectura?.articulos.length ?? 0,
+          interpretacion: lectura,
+          crudo: crudo.slice(0, 400),
+        };
+      } catch (err) {
+        return {
+          modelo,
+          ms: Date.now() - inicio,
+          ok: false,
+          error:
+            err instanceof Error ? `${err.name}: ${err.message}` : String(err),
+        };
+      }
+    }),
+  );
 
-    return Response.json({
-      ok: Boolean(lectura && lectura.articulos.length > 0),
-      modelo,
-      ms: Date.now() - inicio,
-      mensaje,
-      // Lo que el bot realmente usaría, ya validado contra el catálogo:
-      interpretacion: lectura,
-      // Lo que devolvió el modelo, por si hay que depurar el formato:
-      crudo: crudo.slice(0, 1000),
-    });
-  } catch (err) {
-    return Response.json(
-      {
-        ok: false,
-        modelo,
-        error: err instanceof Error ? `${err.name}: ${err.message}` : String(err),
-      },
-      { status: 500 },
-    );
-  }
+  // Los que funcionan, primero; entre ellos, el más rápido arriba.
+  resultados.sort((a, b) => Number(b.ok) - Number(a.ok) || a.ms - b.ms);
+
+  return Response.json({
+    mensaje,
+    resumen: resultados.map((r) => `${r.ok ? "OK " : "-- "}${r.ms} ms  ${r.modelo}`),
+    resultados,
+  });
 }
 
 function credencialesValidas(cabecera: string, usuario: string, clave: string): boolean {
