@@ -63,9 +63,10 @@ export async function llamarModelo(
       { role: "system", content: system },
       { role: "user", content: usuario },
     ],
-    // Holgado a propósito: los modelos de razonamiento gastan tokens
-    // "pensando" antes de escribir el JSON. Con pocos, devuelven vacío.
-    max_tokens: 800,
+    // Holgado: los modelos de razonamiento gastan tokens "pensando" antes
+    // de escribir el JSON, y si se corta a media palabra el JSON queda
+    // inválido y la interpretación se pierde entera.
+    max_tokens: 2000,
     temperature: 0.1, // baja: queremos extracción, no creatividad
   });
   return extraerTexto(r);
@@ -91,6 +92,9 @@ Formato de respuesta:
 {"articulos":[{"productId":"id-exacto-del-catalogo","variante":"opción exacta o null","cantidad":número,"personalizacion":"texto o null"}],"esPregunta":false}
 
 Reglas:
+- Responde el JSON en UNA SOLA LÍNEA, sin saltos de línea, sin espacios de
+  indentación y sin bloques de código. Cada espacio extra cuesta tiempo.
+- No expliques tu razonamiento. Solo el JSON.
 - productId debe ser EXACTAMENTE uno de los ids listados. Si no estás seguro, omite el artículo.
 - variante debe ser EXACTAMENTE una de las opciones listadas para ese producto.
 - Si el mensaje es una pregunta y no un pedido, devuelve {"articulos":[],"esPregunta":true}.

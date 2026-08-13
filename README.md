@@ -1,4 +1,4 @@
-# Bot de pedidos por WhatsApp — Demo vendible (v1.5.4)
+# Bot de pedidos por WhatsApp — Demo vendible (v1.5.5)
 
 Bot de pedidos por WhatsApp: menú → catálogo → carrito → total → cierre
 (link de pago Stripe en modo test, o "pedido recibido" estilo funnel).
@@ -210,6 +210,25 @@ En los pasos **MENU, BROWSING y CART** — donde el cliente razonablemente
 escribiría un pedido. **Nunca** en el paso de personalización (ahí el texto
 *es* el mensaje de la oblea) ni en atención humana. Los botones y las filas
 de lista jamás pasan por la IA.
+
+### Datos incompletos
+
+Si el mensaje trae artículos a los que les falta un dato (el sabor, el
+mensaje de la oblea), el bot **agrega lo que sí está completo y pregunta de
+inmediato lo que falta**. No descarta nada en silencio.
+
+*"3 bolsas de gomitas de toronja y 4 bolsas más"* → agrega las 3 de toronja
+y pregunta de qué sabor son las otras 4.
+
+### Notas sobre los modelos
+
+- **Pídeles JSON en una sola línea.** Sin esa instrucción devuelven el JSON
+  con formato bonito, gastan cientos de tokens en espacios, tardan segundos
+  de más y pueden truncarse a media palabra (y ahí se pierde todo).
+- `max_tokens` va en 2000: los modelos de razonamiento gastan tokens
+  "pensando" antes de escribir.
+- **No todos los modelos están en el plan gratuito.** El error lo dice
+  explícitamente (`Model ... is not available on the Workers Free plan`).
 
 ### El modelo se puede cambiar
 
@@ -491,6 +510,8 @@ escribe **hola** al número de prueba. Debe responder el menú con botones.
 
 ## Historial
 
+- **v1.5.5** — Los datos faltantes se preguntan de inmediato aunque el
+  carrito ya tenga artículos; se pide JSON compacto al modelo.
 - **v1.5.4** — Soporte para los distintos formatos de respuesta de los
   modelos; `/ai-test` ahora ejecuta la extracción real.
 - **v1.5.3** — Probador de modelos en `/ai-test` para verificar cuál funciona

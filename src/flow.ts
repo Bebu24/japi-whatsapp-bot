@@ -231,10 +231,20 @@ async function intentarConIA(
     );
   }
 
-  // Nada quedó completo: se atiende el primero por el camino normal.
-  if (session.cart.length === 0 && pendientes.length > 0) {
+  // Si algo quedó incompleto, se pregunta DE INMEDIATO — aunque ya se hayan
+  // agregado otros artículos al pedido. (Antes se descartaban los pendientes
+  // cuando el carrito no estaba vacío: el cliente pedía "4 bolsas de gomitas"
+  // sin sabor y el bot no preguntaba nada.)
+  if (pendientes.length > 0) {
     const art = pendientes[0];
     const producto = findProduct(art.productId)!;
+
+    // Si además se agregó algo, se confirma antes de preguntar, para que el
+    // cliente vea que sí se registró.
+    if (session.cart.length > 0) {
+      await sendText(env, to, TEXTOS.iaParcial);
+    }
+
     session.pendingProductId = producto.id;
     session.pendingQty = art.cantidad;
     session.pendingVariant = art.variante;
@@ -245,6 +255,7 @@ async function intentarConIA(
       await preguntarVariante(env, to, producto);
       return true;
     }
+
     session.step = "CUSTOM";
     await saveSession(env, to, session);
     await sendText(
@@ -260,11 +271,7 @@ async function intentarConIA(
 
   session.step = "CART";
   await saveSession(env, to, session);
-  await sendText(
-    env,
-    to,
-    pendientes.length > 0 ? TEXTOS.iaParcial : TEXTOS.iaEntendido,
-  );
+  await sendText(env, to, TEXTOS.iaEntendido);
   await askCartNext(env, to, session);
   return true;
 }

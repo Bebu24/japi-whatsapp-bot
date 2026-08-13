@@ -79,7 +79,7 @@ export const TEXTOS = {
   // Versión con IA
   iaEntendido: "Entendí esto de tu mensaje 👇",
   iaParcial:
-    "Entendí parte de tu mensaje. Si falta algo, agrégalo desde el catálogo 🙂",
+    "Agregué lo que estaba completo a tu pedido 🙂 Me falta un dato para el resto:",
   iaPregunta:
     "Esa es una buena pregunta 🤔 Mejor te atiende una persona del equipo: " +
     "toca *Hablar con Japi* y con gusto te responden.",
