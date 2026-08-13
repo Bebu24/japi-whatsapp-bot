@@ -37,26 +37,42 @@ export interface Interpretacion {
 // dashboard → AI → Workers AI → Playground.
 const MODELO_POR_DEFECTO = "@cf/google/gemma-4-26b-a4b-it";
 
-/**
- * Intenta entender un mensaje libre. Devuelve null si la IA está
- * apagada, si falla, o si no reconoció nada — en todos esos casos
- * el bot sigue con su comportamiento normal.
- */
-export async function interpretar(
+// Los modelos de Workers AI no responden todos igual: unos devuelven
+// { response: "..." } y otros el formato de OpenAI
+// { choices: [{ message: { content: "..." } }] }. Los de razonamiento
+// además separan su "pensamiento" en reasoning_content.
+function extraerTexto(r: unknown): string {
+  const x = r as any;
+  if (typeof x?.response === "string" && x.response) return x.response;
+  const msg = x?.choices?.[0]?.message;
+  if (typeof msg?.content === "string" && msg.content) return msg.content;
+  // Último recurso: algunos modelos dejan el JSON dentro del razonamiento.
+  if (typeof msg?.reasoning_content === "string") return msg.reasoning_content;
+  return "";
+}
+
+/** Llamada cruda al modelo. Expuesta para el probador de /ai-test. */
+export async function llamarModelo(
   env: Env,
-  mensaje: string,
-): Promise<Interpretacion | null> {
-  if (env.AI_ENABLED !== "true" || !env.AI) {
-    // Diagnóstico: distingue "apagada a propósito" de "binding ausente".
-    console.log(
-      `[ai] no se usa — AI_ENABLED="${env.AI_ENABLED}" binding=${Boolean(env.AI)}`,
-    );
-    return null;
-  }
+  modelo: string,
+  system: string,
+  usuario: string,
+): Promise<string> {
+  const r = await env.AI!.run(modelo as never, {
+    messages: [
+      { role: "system", content: system },
+      { role: "user", content: usuario },
+    ],
+    // Holgado a propósito: los modelos de razonamiento gastan tokens
+    // "pensando" antes de escribir el JSON. Con pocos, devuelven vacío.
+    max_tokens: 800,
+    temperature: 0.1, // baja: queremos extracción, no creatividad
+  });
+  return extraerTexto(r);
+}
 
-  // Mensajes muy cortos no valen la llamada: "hola", "1", "ok".
-  if (mensaje.trim().length < 6) return null;
-
+/** Construye las instrucciones a partir del catálogo real. */
+export function construirSystem(): string {
   const catalogoTexto = CATALOG.map((p) => {
     const vars = p.variantes
       ? ` | ${p.variantes.etiqueta}: ${p.variantes.opciones.join(", ")}`
@@ -65,7 +81,7 @@ export async function interpretar(
     return `- ${p.id}: ${p.name}${vars}${pers}`;
   }).join("\n");
 
-  const system = `Eres un extractor de datos para una tienda de dulces. NO conversas.
+  return `Eres un extractor de datos para una tienda de dulces. NO conversas.
 Devuelves ÚNICAMENTE un objeto JSON, sin explicaciones ni markdown.
 
 Catálogo disponible:
@@ -80,23 +96,41 @@ Reglas:
 - Si el mensaje es una pregunta y no un pedido, devuelve {"articulos":[],"esPregunta":true}.
 - Si no reconoces ningún producto, devuelve {"articulos":[],"esPregunta":false}.
 - NUNCA inventes productos, precios ni sabores.`;
+}
+
+/**
+ * Intenta entender un mensaje libre. Devuelve null si la IA está apagada,
+ * si falla, o si no reconoció nada — en todos esos casos el bot sigue con
+ * su comportamiento normal.
+ */
+export async function interpretar(
+  env: Env,
+  mensaje: string,
+): Promise<Interpretacion | null> {
+  if (env.AI_ENABLED !== "true" || !env.AI) {
+    console.log(
+      `[ai] no se usa — AI_ENABLED="${env.AI_ENABLED}" binding=${Boolean(env.AI)}`,
+    );
+    return null;
+  }
+
+  // Mensajes muy cortos no valen la llamada: "hola", "1", "ok".
+  if (mensaje.trim().length < 6) return null;
 
   try {
     const modelo = env.AI_MODEL?.trim() || MODELO_POR_DEFECTO;
-    const respuesta = (await env.AI.run(modelo as never, {
-      messages: [
-        { role: "system", content: system },
-        { role: "user", content: mensaje.slice(0, 500) },
-      ],
-      max_tokens: 300,
-      temperature: 0.1, // baja: queremos extracción, no creatividad
-    })) as { response?: string };
-
-    const crudo = respuesta?.response ?? "";
+    const crudo = await llamarModelo(
+      env,
+      modelo,
+      construirSystem(),
+      mensaje.slice(0, 500),
+    );
     const lectura = validar(crudo);
     console.log(
       `[ai] "${mensaje.slice(0, 40)}" → ${
-        lectura ? `${lectura.articulos.length} artículos, pregunta=${lectura.esPregunta}` : "sin lectura"
+        lectura
+          ? `${lectura.articulos.length} artículos, pregunta=${lectura.esPregunta}`
+          : "sin lectura"
       }`,
     );
     return lectura;
@@ -117,7 +151,7 @@ Reglas:
  * Todo lo que no exista se descarta: el modelo no puede introducir
  * productos, sabores ni cantidades imposibles.
  */
-function validar(crudo: string): Interpretacion | null {
+export function validar(crudo: string): Interpretacion | null {
   // El modelo a veces envuelve el JSON en ```json ... ```
   const limpio = crudo.replace(/```json|```/g, "").trim();
   const inicio = limpio.indexOf("{");

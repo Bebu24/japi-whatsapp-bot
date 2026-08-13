@@ -4,6 +4,7 @@
 // - POST /webhook : Meta lo llama cada vez que alguien le escribe al bot.
 
 import { handleMessage, type Incoming } from "./flow";
+import { construirSystem, llamarModelo, validar } from "./ai";
 import { listarPedidos, marcarPagado, obtenerPedido } from "./db";
 import { PAGINA_CANCELADO, PAGINA_GRACIAS, paginaPedidos } from "./pages";
 import { confirmarPagoManual } from "./notify";
@@ -156,26 +157,31 @@ async function probarModelo(
     );
   }
 
-  const modelo = url.searchParams.get("model") || env.AI_MODEL || "(predeterminado)";
+  const modelo =
+    url.searchParams.get("model")?.trim() ||
+    env.AI_MODEL?.trim() ||
+    "@cf/google/gemma-4-26b-a4b-it";
+
+  // Mensaje de prueba: la tarea REAL del bot, no un "di hola".
+  const mensaje =
+    url.searchParams.get("msg") ||
+    "quiero 3 bolsas de gomitas de toronja y 5 obleas que digan Feliz Cumple Ana";
+
   const inicio = Date.now();
 
   try {
-    const r = (await env.AI.run(
-      (url.searchParams.get("model") || env.AI_MODEL || "@cf/google/gemma-4-26b-a4b-it") as never,
-      {
-        messages: [
-          { role: "system", content: "Responde solo con la palabra: funciona" },
-          { role: "user", content: "prueba" },
-        ],
-        max_tokens: 20,
-      },
-    )) as { response?: string };
+    const crudo = await llamarModelo(env, modelo, construirSystem(), mensaje);
+    const lectura = validar(crudo);
 
     return Response.json({
-      ok: true,
+      ok: Boolean(lectura && lectura.articulos.length > 0),
       modelo,
       ms: Date.now() - inicio,
-      respuesta: r?.response ?? r,
+      mensaje,
+      // Lo que el bot realmente usaría, ya validado contra el catálogo:
+      interpretacion: lectura,
+      // Lo que devolvió el modelo, por si hay que depurar el formato:
+      crudo: crudo.slice(0, 1000),
     });
   } catch (err) {
     return Response.json(

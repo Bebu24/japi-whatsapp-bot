@@ -1,4 +1,4 @@
-# Bot de pedidos por WhatsApp — Demo vendible (v1.5.3)
+# Bot de pedidos por WhatsApp — Demo vendible (v1.5.4)
 
 Bot de pedidos por WhatsApp: menú → catálogo → carrito → total → cierre
 (link de pago Stripe en modo test, o "pedido recibido" estilo funnel).
@@ -220,11 +220,19 @@ sin tocar código. Vacío = el predeterminado de `src/ai.ts`.
 **Para probar un modelo desde el navegador**, sin desplegar cada intento,
 el propio Worker tiene un probador (pide usuario y contraseña del panel):
 
-- `TU-WORKER.workers.dev/ai-test` → prueba el modelo configurado
-- `TU-WORKER.workers.dev/ai-test?model=@cf/google/gemma-4-26b-a4b-it` → prueba uno específico
+- `TU-WORKER.workers.dev/ai-test` → el modelo configurado, con un pedido de ejemplo
+- `...?model=@cf/otro/modelo` → prueba otro modelo
+- `...&msg=quiero 2 churritos de nopal` → prueba otro mensaje
 
-Responde JSON: `{"ok":true,...}` si el modelo existe y contesta, o
-`{"ok":false,"error":"..."}` con el motivo exacto si no.
+**Ejecuta la extracción real**, no un "di hola": responde qué entendió el
+modelo (`interpretacion`, ya validado contra el catálogo) y qué devolvió tal
+cual (`crudo`, por si hay que depurar el formato). `ok: true` significa que
+sacó al menos un artículo válido.
+
+> **Los modelos no responden todos igual:** unos devuelven `{response:"..."}`
+> y otros el formato de OpenAI `{choices:[{message:{content:"..."}}]}`. Los de
+> razonamiento además gastan tokens "pensando" antes de escribir. El código
+> maneja los tres casos y pide 800 tokens para que quepa el razonamiento.
 
 También está el Playground de Cloudflare: dashboard → **AI → Workers AI**.
 Ojo: *AI* vive en el nivel de **cuenta**, no dentro de un dominio — si estás
@@ -483,6 +491,8 @@ escribe **hola** al número de prueba. Debe responder el menú con botones.
 
 ## Historial
 
+- **v1.5.4** — Soporte para los distintos formatos de respuesta de los
+  modelos; `/ai-test` ahora ejecuta la extracción real.
 - **v1.5.3** — Probador de modelos en `/ai-test` para verificar cuál funciona
   sin desplegar cada intento.
 - **v1.5.2** — Modelo de IA configurable (`AI_MODEL`); el error real del
