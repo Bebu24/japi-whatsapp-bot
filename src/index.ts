@@ -20,6 +20,12 @@ export default {
     if (url.pathname === "/gracias") return html(PAGINA_GRACIAS);
     if (url.pathname === "/cancelado") return html(PAGINA_CANCELADO);
 
+    // Probador de modelos de IA (protegido con las credenciales del panel).
+    // Permite verificar qué modelo funciona sin desplegar cada intento:
+    //   /ai-test                        → prueba el modelo configurado
+    //   /ai-test?model=@cf/otro/modelo  → prueba uno específico
+    if (url.pathname === "/ai-test") return probarModelo(request, env, url);
+
     // Panel de pedidos del negocio (protegido).
     if (url.pathname === "/pedidos") return panelPedidos(request, env);
     if (url.pathname === "/pedidos/confirmar") {
@@ -120,6 +126,67 @@ async function confirmarPedido(
 
   // Redirigir de vuelta al panel para que se vea el cambio.
   return new Response(null, { status: 303, headers: { Location: "/pedidos" } });
+}
+
+async function probarModelo(
+  request: Request,
+  env: Env,
+  url: URL,
+): Promise<Response> {
+  if (!env.ADMIN_USER || !env.ADMIN_PASSWORD) {
+    return new Response("Faltan ADMIN_USER/ADMIN_PASSWORD.", { status: 503 });
+  }
+  if (
+    !credencialesValidas(
+      request.headers.get("authorization") ?? "",
+      env.ADMIN_USER,
+      env.ADMIN_PASSWORD,
+    )
+  ) {
+    return new Response("Acceso restringido", {
+      status: 401,
+      headers: { "WWW-Authenticate": 'Basic realm="AI test", charset="UTF-8"' },
+    });
+  }
+
+  if (!env.AI) {
+    return Response.json(
+      { ok: false, error: "Falta el bloque \"ai\" en wrangler.jsonc" },
+      { status: 500 },
+    );
+  }
+
+  const modelo = url.searchParams.get("model") || env.AI_MODEL || "(predeterminado)";
+  const inicio = Date.now();
+
+  try {
+    const r = (await env.AI.run(
+      (url.searchParams.get("model") || env.AI_MODEL || "@cf/google/gemma-4-26b-a4b-it") as never,
+      {
+        messages: [
+          { role: "system", content: "Responde solo con la palabra: funciona" },
+          { role: "user", content: "prueba" },
+        ],
+        max_tokens: 20,
+      },
+    )) as { response?: string };
+
+    return Response.json({
+      ok: true,
+      modelo,
+      ms: Date.now() - inicio,
+      respuesta: r?.response ?? r,
+    });
+  } catch (err) {
+    return Response.json(
+      {
+        ok: false,
+        modelo,
+        error: err instanceof Error ? `${err.name}: ${err.message}` : String(err),
+      },
+      { status: 500 },
+    );
+  }
 }
 
 function credencialesValidas(cabecera: string, usuario: string, clave: string): boolean {

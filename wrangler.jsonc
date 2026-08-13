@@ -65,6 +65,12 @@
     // "false" = versión clásica, solo botones y listas
     "AI_ENABLED": "true",
 
+    // Modelo de Workers AI. Vacío = el predeterminado del código.
+    // Cloudflare depreca modelos cada tanto; si el bot empieza a fallar con
+    // un error de IA en los logs, se prueba otro aquí. Los disponibles se
+    // ven en: dashboard → AI → Workers AI → Playground.
+    "AI_MODEL": "",
+
     // Formulario nativo (WhatsApp Flows). Vacío = lista interactiva normal.
     // El FLOW_ID se obtiene al crear el Flow en el panel de Meta (ver README).
     "FLOW_ID": "",

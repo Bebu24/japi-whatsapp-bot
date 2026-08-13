@@ -30,7 +30,12 @@ export interface Interpretacion {
   esPregunta: boolean;
 }
 
-const MODELO = "@cf/meta/llama-3.1-8b-instruct";
+// El catálogo de modelos de Cloudflare cambia: van deprecando unos y
+// agregando otros. Por eso el modelo es una variable — si Cloudflare retira
+// el actual, se cambia en wrangler.jsonc sin tocar código.
+// Para ver cuáles funcionan hoy en tu cuenta, sin desplegar nada:
+// dashboard → AI → Workers AI → Playground.
+const MODELO_POR_DEFECTO = "@cf/google/gemma-4-26b-a4b-it";
 
 /**
  * Intenta entender un mensaje libre. Devuelve null si la IA está
@@ -77,7 +82,8 @@ Reglas:
 - NUNCA inventes productos, precios ni sabores.`;
 
   try {
-    const respuesta = (await env.AI.run(MODELO, {
+    const modelo = env.AI_MODEL?.trim() || MODELO_POR_DEFECTO;
+    const respuesta = (await env.AI.run(modelo as never, {
       messages: [
         { role: "system", content: system },
         { role: "user", content: mensaje.slice(0, 500) },
@@ -95,7 +101,13 @@ Reglas:
     );
     return lectura;
   } catch (err) {
-    console.error("error de IA (se ignora y sigue el flujo normal)", err);
+    // El mensaje real importa: normalmente dice si el modelo no existe,
+    // si fue deprecado o si se acabó la cuota.
+    const detalle =
+      err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+    console.error(
+      `[ai] falló el modelo "${env.AI_MODEL || MODELO_POR_DEFECTO}" → ${detalle}`,
+    );
     return null;
   }
 }

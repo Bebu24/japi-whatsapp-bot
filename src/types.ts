@@ -20,6 +20,10 @@ export interface Env {
   // Cualquier otro valor = comportamiento clásico, solo botones y listas.
   // Es el interruptor entre las dos versiones del bot.
   AI_ENABLED?: string;
+
+  // Modelo de Workers AI. Vacío = el predeterminado de src/ai.ts.
+  // Se cambia aquí si Cloudflare depreca el que estemos usando.
+  AI_MODEL?: string;
   ORDER_MODE: "stripe" | "whatsapp"; // "stripe" = cierra con link de pago
 
   // URL pública del Worker (sin barra final). A ella regresa el cliente

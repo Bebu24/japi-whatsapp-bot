@@ -1,4 +1,4 @@
-# Bot de pedidos por WhatsApp — Demo vendible (v1.5.1)
+# Bot de pedidos por WhatsApp — Demo vendible (v1.5.3)
 
 Bot de pedidos por WhatsApp: menú → catálogo → carrito → total → cierre
 (link de pago Stripe en modo test, o "pedido recibido" estilo funnel).
@@ -211,6 +211,25 @@ escribiría un pedido. **Nunca** en el paso de personalización (ahí el texto
 *es* el mensaje de la oblea) ni en atención humana. Los botones y las filas
 de lista jamás pasan por la IA.
 
+### El modelo se puede cambiar
+
+Cloudflare depreca modelos cada tanto. Por eso el modelo vive en la variable
+`AI_MODEL` de `wrangler.jsonc`: si el actual deja de existir, se cambia ahí
+sin tocar código. Vacío = el predeterminado de `src/ai.ts`.
+
+**Para probar un modelo desde el navegador**, sin desplegar cada intento,
+el propio Worker tiene un probador (pide usuario y contraseña del panel):
+
+- `TU-WORKER.workers.dev/ai-test` → prueba el modelo configurado
+- `TU-WORKER.workers.dev/ai-test?model=@cf/google/gemma-4-26b-a4b-it` → prueba uno específico
+
+Responde JSON: `{"ok":true,...}` si el modelo existe y contesta, o
+`{"ok":false,"error":"..."}` con el motivo exacto si no.
+
+También está el Playground de Cloudflare: dashboard → **AI → Workers AI**.
+Ojo: *AI* vive en el nivel de **cuenta**, no dentro de un dominio — si estás
+viendo un sitio, sal de él primero (clic en el logo de Cloudflare).
+
 ### Diagnóstico
 
 Cada intento deja rastro en Observability → Events:
@@ -219,6 +238,8 @@ Cada intento deja rastro en Observability → Events:
 - `[ai] no se usa — AI_ENABLED="true" binding=false` → falta el bloque `ai`
   en `wrangler.jsonc`
 - `[ai] "quiero 3 gomitas…" → 1 artículos, pregunta=false` → funcionó
+- `[ai] falló el modelo "..." → Error: ...` → el modelo no existe, fue
+  deprecado o se acabó la cuota. El mensaje lo dice; probar otro en `AI_MODEL`.
 
 ### Costo
 
@@ -462,6 +483,10 @@ escribe **hola** al número de prueba. Debe responder el menú con botones.
 
 ## Historial
 
+- **v1.5.3** — Probador de modelos en `/ai-test` para verificar cuál funciona
+  sin desplegar cada intento.
+- **v1.5.2** — Modelo de IA configurable (`AI_MODEL`); el error real del
+  modelo ahora sí aparece en los logs.
 - **v1.5.1** — La IA se intenta en todos los pasos donde aplica (antes solo
   desde el menú); logs de diagnóstico.
 - **v1.5** — Versión con IA activable por `AI_ENABLED`: interpreta pedidos
