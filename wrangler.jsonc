@@ -31,13 +31,13 @@
   // (nombre sugerido: japi-bot-pedidos) → copiar el Database ID →
   // descomentar el bloque de abajo y pegarlo. La tabla se crea sola.
   //
-  "d1_databases": [ 
-    { 
-      "binding": "DB", 
-      "database_name": "japi-bot-pedidos", 
-      "database_id": "22b0535a-c788-4db4-9f7a-c7062a5deaf8" 
-      } 
-    ],
+  "d1_databases": [
+   {
+       "binding": "DB",
+       "database_name": "japi-bot-pedidos",
+     "database_id": "PEGAR_AQUI_EL_ID_DE_D1"
+   }
+   ],
 
   // Registra la clase con almacenamiento SQLite (variante del plan gratuito).
   "migrations": [
@@ -65,10 +65,10 @@
     // "false" = versión clásica, solo botones y listas
     "AI_ENABLED": "true",
 
-    // Modelo de Workers AI. Vacío = el predeterminado del código.
-    // Cloudflare depreca modelos cada tanto; si el bot empieza a fallar con
-    // un error de IA en los logs, se prueba otro aquí. Los disponibles se
-    // ven en: dashboard → AI → Workers AI → Playground.
+    // Modelo de Workers AI. Vacío = el predeterminado del código
+    // (llama-3.3-70b-fp8-fast: ~1.3 s y correcto en las pruebas).
+    // Si Cloudflare lo depreca, comparar alternativas con:
+    //   /ai-test?model=@cf/uno/a,@cf/otro/b
     "AI_MODEL": "",
 
     // Formulario nativo (WhatsApp Flows). Vacío = lista interactiva normal.

@@ -35,7 +35,14 @@ export interface Interpretacion {
 // el actual, se cambia en wrangler.jsonc sin tocar código.
 // Para ver cuáles funcionan hoy en tu cuenta, sin desplegar nada:
 // dashboard → AI → Workers AI → Playground.
-const MODELO_POR_DEFECTO = "@cf/google/gemma-4-26b-a4b-it";
+// Elegido comparando modelos con /ai-test sobre la tarea real:
+//   llama-3.3-70b-fp8-fast  1.3 s  ✅ correcto
+//   mistral-7b-v0.1         4.9 s  ❌ puso la personalización en "variante"
+//   gemma-4-26b (razonador)  7.1 s  ✅ correcto, pero 5× más lento
+//   glm-4.7-flash           10.5 s  ❌ inventó el id "oblas-personalizadas"
+// Los modelos de razonamiento son lentos para extraer datos: piensan antes
+// de escribir, y aquí no hay nada que razonar.
+const MODELO_POR_DEFECTO = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 
 // Los modelos de Workers AI no responden todos igual: unos devuelven
 // { response: "..." } y otros el formato de OpenAI

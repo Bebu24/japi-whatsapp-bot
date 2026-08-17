@@ -1,4 +1,4 @@
-# Bot de pedidos por WhatsApp — Demo vendible (v1.5.5)
+# Bot de pedidos por WhatsApp — Demo vendible (v1.6)
 
 Bot de pedidos por WhatsApp: menú → catálogo → carrito → total → cierre
 (link de pago Stripe en modo test, o "pedido recibido" estilo funnel).
@@ -220,6 +220,24 @@ inmediato lo que falta**. No descarta nada en silencio.
 *"3 bolsas de gomitas de toronja y 4 bolsas más"* → agrega las 3 de toronja
 y pregunta de qué sabor son las otras 4.
 
+### Qué modelo usar (medido, no supuesto)
+
+Comparación real con `/ai-test`, sobre el mensaje
+*"quiero 3 bolsas de gomitas de toronja y 5 obleas que digan Feliz Cumple Ana"*:
+
+| Modelo | Tiempo | Resultado |
+|---|---|---|
+| **`@cf/meta/llama-3.3-70b-instruct-fp8-fast`** | **1.3 s** | ✅ correcto — **el elegido** |
+| `@cf/mistral/mistral-7b-instruct-v0.1` | 4.9 s | ❌ puso la personalización en `variante` |
+| `@cf/google/gemma-4-26b-a4b-it` | 7.1 s | ✅ correcto, pero 5× más lento |
+| `@cf/zai-org/glm-4.7-flash` | 10.5 s | ❌ inventó el id `oblas-personalizadas` |
+
+**Los modelos de razonamiento son malos para esto:** piensan antes de
+escribir y aquí no hay nada que razonar, solo extraer datos.
+
+Nota: en dos de los cuatro modelos el validador evitó que entrara basura al
+pedido. No es opcional.
+
 ### Notas sobre los modelos
 
 - **Pídeles JSON en una sola línea.** Sin esa instrucción devuelven el JSON
@@ -240,7 +258,8 @@ sin tocar código. Vacío = el predeterminado de `src/ai.ts`.
 el propio Worker tiene un probador (pide usuario y contraseña del panel):
 
 - `TU-WORKER.workers.dev/ai-test` → el modelo configurado, con un pedido de ejemplo
-- `...?model=@cf/otro/modelo` → prueba otro modelo
+- `...?model=@cf/uno/a,@cf/otro/b,@cf/tres/c` → compara varios en paralelo y
+  los ordena: los que funcionan primero, el más rápido arriba
 - `...&msg=quiero 2 churritos de nopal` → prueba otro mensaje
 
 **Ejecuta la extracción real**, no un "di hola": responde qué entendió el
@@ -510,6 +529,8 @@ escribe **hola** al número de prueba. Debe responder el menú con botones.
 
 ## Historial
 
+- **v1.6** — Modelo fijado a `llama-3.3-70b-instruct-fp8-fast` tras comparar
+  cuatro candidatos: 1.3 s contra los 7-10 s de los demás.
 - **v1.5.5** — Los datos faltantes se preguntan de inmediato aunque el
   carrito ya tenga artículos; se pide JSON compacto al modelo.
 - **v1.5.4** — Soporte para los distintos formatos de respuesta de los
