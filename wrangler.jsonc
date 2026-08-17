@@ -32,11 +32,11 @@
   // descomentar el bloque de abajo y pegarlo. La tabla se crea sola.
   //
   "d1_databases": [
-   {
+     {
        "binding": "DB",
        "database_name": "japi-bot-pedidos",
-     "database_id": "PEGAR_AQUI_EL_ID_DE_D1"
-   }
+       "database_id": "282d7ab820f44104b9ba8e4e040399a7"
+     }
    ],
 
   // Registra la clase con almacenamiento SQLite (variante del plan gratuito).
