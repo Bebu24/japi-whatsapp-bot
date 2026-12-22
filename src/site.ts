@@ -1,26 +1,17 @@
-// Identidad y textos del negocio.
-// ============================================================
-// AL ADAPTAR EL SISTEMA A UN CLIENTE NUEVO, SOLO SE TOCAN
-// DOS ARCHIVOS: este y src/catalog.ts. Más las variables de
-// wrangler.jsonc. Nada de lógica.
-// ============================================================
+// Datos y textos del negocio. Para otro cliente se cambian este archivo y catalog.ts.
 
 export const SITE = {
   nombre: "Japi",
   nombreLargo: "Japi — Obleas y dulces tradicionales",
   color: "#e07a3f",
-  prefijoPedido: "JP", // números de pedido: JP-4K7M2X
+  prefijoPedido: "JP", // folio: JP-4K7M2X
 
-  // Horas de inactividad antes de recordarle al cliente que dejó un pedido
-  // a medias. Debe ser menor que 24: pasadas 24 h, Meta ya no permite
-  // escribirle sin una plantilla aprobada.
+  // Horas antes del recordatorio. Menos de 24: después Meta exige plantilla.
   horasRecordatorio: 3,
 
-  // Zona horaria IANA para el horario de atención.
   zonaHoraria: "America/Mexico_City",
 
-  // Horario de atención. 0 = domingo … 6 = sábado.
-  // Un día ausente = cerrado. Formato de 24 h.
+  // 0 = domingo. Día ausente = cerrado.
   horario: {
     1: { abre: "09:00", cierra: "18:00" },
     2: { abre: "09:00", cierra: "18:00" },
@@ -30,12 +21,10 @@ export const SITE = {
     6: { abre: "10:00", cierra: "14:00" },
   } as Record<number, { abre: string; cierra: string } | undefined>,
 
-  // Pedir datos de entrega antes de cobrar. Ponlo en false para negocios
-  // que no entregan a domicilio.
+  // false si el negocio no entrega a domicilio.
   pedirEntrega: true,
 
-  // Datos para pago por transferencia (los llena el cliente).
-  // Si banco/clabe están vacíos, el bot no ofrece esta opción.
+  // Sin banco o CLABE no se ofrece transferencia.
   transferencia: {
     banco: "BBVA",
     clabe: "012320001234567890",
@@ -43,8 +32,7 @@ export const SITE = {
   },
 } as const;
 
-// ---------- Textos de la conversación ----------
-// Cambiar aquí la voz de la marca. {folio}, {pedido}, {monto} se sustituyen.
+// {folio}, {pedido} y {monto} se sustituyen.
 
 export const TEXTOS = {
   bienvenida:
@@ -56,12 +44,10 @@ export const TEXTOS = {
   menuVerCatalogo: "Ver catálogo",
   menuHablar: "Hablar con Japi",
 
-  // Textos del formulario nativo (WhatsApp Flows)
   flowEncabezado: "Catálogo Japi",
   flowCuerpo:
     "Elige tu producto, la cantidad y tu personalización en un solo paso 🍬",
   flowBoton: "Armar pedido",
-  // Mensajes que el bot no puede procesar
   noSoportadoAudio:
     "Por ahora no puedo escuchar audios 🙈 Escríbeme tu mensaje o usa los " +
     "botones y con gusto te ayudo.",
@@ -71,12 +57,10 @@ export const TEXTOS = {
   noSoportadoGenerico:
     "No puedo abrir ese tipo de mensaje 🙈 Escríbeme o usa los botones.",
 
-  // El cliente tocó un botón de un mensaje viejo (un pedido ya cerrado).
   botonExpirado:
     "Ese botón es de un pedido anterior y ya no está disponible ⏳\n\n" +
     "¿Empezamos uno nuevo?",
 
-  // Versión con IA
   iaEntendido: "Entendí esto de tu mensaje 👇",
   iaParcial:
     "Agregué lo que estaba completo a tu pedido 🙂 Me falta un dato para el resto:",

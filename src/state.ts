@@ -1,7 +1,4 @@
-// Acceso al estado de la conversación.
-// Cada número de teléfono tiene su propio Durable Object; el nombre del
-// objeto es el número, así que las llamadas de un mismo cliente siempre
-// caen en la misma instancia.
+// El nombre del Durable Object es el teléfono del cliente.
 
 import type { Env, Session } from "./types";
 
@@ -10,7 +7,7 @@ function conversationFor(env: Env, phone: string) {
   return env.CONVERSATIONS.get(id);
 }
 
-/** true = este webhook ya se procesó antes (reintento de Meta). */
+/** true = reintento de Meta. */
 export function esMensajeRepetido(
   env: Env,
   phone: string,
@@ -28,8 +25,7 @@ export function saveSession(
   phone: string,
   session: Session,
 ): Promise<void> {
-  // El teléfono se guarda dentro del objeto porque el propio DO necesita
-  // poder escribirle al cliente (recordatorio de pedido abandonado).
+  // El objeto necesita el teléfono para mandar el recordatorio.
   return conversationFor(env, phone).store(session, phone);
 }
 

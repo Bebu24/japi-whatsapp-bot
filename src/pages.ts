@@ -1,7 +1,4 @@
-// Páginas a las que Stripe devuelve al cliente después del checkout.
-// Las sirve el propio Worker: así el sistema es autocontenido y no depende
-// de otro hosting. Al adaptarlo a un cliente, aquí se cambian los colores
-// y el nombre — o se apunta a una página de su sitio.
+// Páginas de regreso de Stripe y panel de pedidos.
 
 import type { Pedido } from "./db";
 import { SITE } from "./site";
@@ -67,8 +64,6 @@ export const PAGINA_CANCELADO = pagina(
 );
 
 
-// ---------- Panel de pedidos (/pedidos) ----------
-
 function escapar(t: string): string {
   return t
     .replace(/&/g, "&amp;")
@@ -104,7 +99,6 @@ export function paginaPedidos(pedidos: Pedido[], hayDB: boolean): string {
         articulos = escapar(p.articulos);
       }
 
-      // Entrega: enlace al mapa si el cliente compartió ubicación.
       let entrega = '<span class="tenue">—</span>';
       if (p.entrega) {
         try {
@@ -124,7 +118,7 @@ export function paginaPedidos(pedidos: Pedido[], hayDB: boolean): string {
                 : `🛵 ${dir}`;
           }
         } catch {
-          /* dato corrupto: se deja el guion */
+          /* dato inválido: se deja el guion */
         }
       }
 
@@ -134,9 +128,7 @@ export function paginaPedidos(pedidos: Pedido[], hayDB: boolean): string {
       });
       const tel = escapar(p.telefono);
 
-      // Solo se puede confirmar manualmente lo que aún no está pagado.
-      // Sirve para transferencia, CoDi o efectivo: el dueño ve el depósito
-      // y toca el botón; el cliente recibe la confirmación en su chat.
+      // Transferencia, CoDi o efectivo se confirman a mano.
       const accion =
         p.estado === "pagado"
           ? '<span class="tenue">—</span>'

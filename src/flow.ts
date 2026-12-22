@@ -1,7 +1,4 @@
-// El cerebro del bot: recibe "qué dijo el cliente" + "en qué paso iba",
-// decide qué contestar y cuál es el paso siguiente.
-//
-// Todos los textos viven en src/site.ts (TEXTOS). Aquí solo hay lógica.
+// Lógica de la conversación. Los textos están en site.ts.
 
 import { interpretar, type ArticuloDetectado } from "./ai";
 import { CATALOG, findProduct, formatMXN, imagenUrl, type Product } from "./catalog";
@@ -30,13 +27,11 @@ export interface Incoming {
   flowData?: Record<string, unknown>;
   /** Ubicación compartida por el cliente. */
   location?: { lat: number; lng: number; nombre?: string; direccion?: string };
-  /** Tipo de mensaje que el bot no puede procesar (audio, imagen…). */
+  /** Audio, imagen u otro tipo que el bot no procesa. */
   unsupported?: string;
 }
 
 export async function handleMessage(env: Env, msg: Incoming): Promise<void> {
-  // Descarta reintentos de Meta: sin esto un mismo mensaje podría generar
-  // dos pedidos.
   if (msg.messageId && (await esMensajeRepetido(env, msg.from, msg.messageId))) {
     console.log("mensaje repetido descartado:", msg.messageId);
     return;
@@ -44,24 +39,22 @@ export async function handleMessage(env: Env, msg: Incoming): Promise<void> {
 
   const session = await getSession(env, msg.from);
 
-  // Un Flow puede llegar en cualquier paso: se atiende primero.
+  // La respuesta del formulario puede llegar en cualquier paso.
   if (msg.flowData) return handleFlowReply(env, msg.from, msg.flowData, session);
 
   const input = (msg.replyId ?? msg.text ?? "").trim();
   const lower = input.toLowerCase();
 
-  // Audio, imagen, sticker, etc.: se explica en vez de repetir el menú.
   if (msg.unsupported) {
     return responderNoSoportado(env, msg.from, msg.unsupported, session);
   }
 
-  // Una ubicación compartida solo tiene sentido en el paso de entrega.
+  // La ubicación solo aplica en el paso de entrega.
   if (msg.location && session.step === "DELIVERY") {
     return handleDelivery(env, msg.from, "", session, msg.location);
   }
 
-  // Comandos globales — pero NO durante la captura de personalización,
-  // porque "hola" podría ser parte del mensaje que quieren en su oblea.
+  // No aplican al capturar la personalización: "hola" puede ser parte del mensaje.
   if (
     session.step !== "CUSTOM" &&
     ["menu", "menú", "hola", "reiniciar", "cancelar", "empezar"].includes(lower)
@@ -70,13 +63,11 @@ export async function handleMessage(env: Env, msg: Incoming): Promise<void> {
     return sendWelcome(env, msg.from);
   }
 
-  // Interpretación de lenguaje natural. Se intenta en los pasos donde el
-  // cliente razonablemente escribiría un pedido, y NUNCA en CUSTOM (ahí el
-  // texto ES la personalización) ni en HUMAN (el bot no interrumpe).
+  // No se usa en CUSTOM (el texto es la personalización) ni en HUMAN.
   const pasosConIA = ["MENU", "BROWSING", "CART"];
   if (
     input &&
-    !msg.replyId && // los botones nunca pasan por la IA
+    !msg.replyId &&
     !esIdDeBoton(input) &&
     !findProduct(input) &&
     pasosConIA.includes(session.step)
@@ -87,7 +78,6 @@ export async function handleMessage(env: Env, msg: Incoming): Promise<void> {
 
   switch (session.step) {
     case "HUMAN":
-      // Una persona del negocio está atendiendo: el bot no interrumpe.
       return;
     case "MENU":
       return handleMenu(env, msg.from, input, session);
@@ -110,10 +100,8 @@ export async function handleMessage(env: Env, msg: Incoming): Promise<void> {
   }
 }
 
-// ---------- Pasos ----------
-
 async function sendWelcome(env: Env, to: string): Promise<void> {
-  // Fuera de horario se avisa, pero se sigue tomando el pedido.
+  // Fuera de horario se avisa, pero se toma el pedido.
   const aviso = estaAbierto()
     ? ""
     : `\n\n${TEXTOS.fueraDeHorario} ${proximaApertura()}.`;
@@ -142,7 +130,7 @@ async function handleMenu(
 
     const humano = env.HUMAN_WHATSAPP?.trim();
     if (humano) {
-      // Número dedicado: el dueño no puede contestar aquí, se deriva.
+      // Número dedicado: se manda al cliente al número del negocio.
       const saludo = encodeURIComponent(TEXTOS.atencionHumanaSaludo);
       return sendCtaUrl(
         env,
@@ -152,12 +140,11 @@ async function handleMenu(
         `https://wa.me/${humano}?text=${saludo}`,
       );
     }
-    // Coexistencia: el equipo contesta en este mismo chat.
+    // Mismo número: el equipo contesta en este chat.
     return sendText(env, to, TEXTOS.atencionHumana);
   }
 
-  // Un id de botón que existe en el bot pero no aplica a este paso: viene
-  // de un mensaje viejo (por ejemplo, de un pedido que ya se cerró).
+  // Botón de un mensaje viejo, por ejemplo de un pedido ya cerrado.
   if (esIdDeBoton(input)) {
     return sendButtons(env, to, TEXTOS.botonExpirado, [
       { id: "ver-catalogo", title: TEXTOS.menuVerCatalogo },
@@ -165,8 +152,7 @@ async function handleMenu(
     ]);
   }
 
-  // No se entendió: se ofrece el menú sin repetir la bienvenida completa,
-  // salvo que sea el primer mensaje de la conversación.
+  // La bienvenida completa solo va en el primer mensaje.
   if (input && session.updatedAt > 0) {
     return sendButtons(env, to, TEXTOS.noEntendi, [
       { id: "ver-catalogo", title: TEXTOS.menuVerCatalogo },
@@ -177,13 +163,7 @@ async function handleMenu(
   return sendWelcome(env, to);
 }
 
-/**
- * Interpreta un mensaje escrito y arma el pedido.
- * Devuelve true si logró hacer algo con él.
- *
- * El modelo solo entrega datos; todo lo que el cliente ve lo genera este
- * código con los precios de catalog.ts y los textos de site.ts.
- */
+/** Arma el pedido a partir de un mensaje escrito. Devuelve true si agregó o preguntó algo. */
 async function intentarConIA(
   env: Env,
   to: string,
@@ -193,8 +173,7 @@ async function intentarConIA(
   const lectura = await interpretar(env, mensaje);
   if (!lectura) return false;
 
-  // Es una pregunta, no un pedido: se deriva a una persona en vez de
-  // improvisar una respuesta.
+  // Las preguntas se mandan a una persona.
   if (lectura.esPregunta && lectura.articulos.length === 0) {
     await sendButtons(env, to, TEXTOS.iaPregunta, [
       { id: "hablar", title: TEXTOS.menuHablar },
@@ -205,8 +184,7 @@ async function intentarConIA(
 
   if (lectura.articulos.length === 0) return false;
 
-  // Se agregan los artículos completos; los que les falte algo se
-  // preguntan por chat como siempre.
+  // Lo completo se agrega; lo que falte se pregunta por chat.
   const pendientes: ArticuloDetectado[] = [];
 
   for (const art of lectura.articulos) {
@@ -231,16 +209,11 @@ async function intentarConIA(
     );
   }
 
-  // Si algo quedó incompleto, se pregunta DE INMEDIATO — aunque ya se hayan
-  // agregado otros artículos al pedido. (Antes se descartaban los pendientes
-  // cuando el carrito no estaba vacío: el cliente pedía "4 bolsas de gomitas"
-  // sin sabor y el bot no preguntaba nada.)
+  // Se pregunta aunque ya haya otros artículos en el carrito.
   if (pendientes.length > 0) {
     const art = pendientes[0];
     const producto = findProduct(art.productId)!;
 
-    // Si además se agregó algo, se confirma antes de preguntar, para que el
-    // cliente vea que sí se registró.
     if (session.cart.length > 0) {
       await sendText(env, to, TEXTOS.iaParcial);
     }
@@ -290,7 +263,6 @@ async function responderNoSoportado(
   tipo: string,
   session: Session,
 ): Promise<void> {
-  // En atención humana el bot no interrumpe, ni siquiera para esto.
   if (session.step === "HUMAN") return;
 
   const texto =
@@ -302,8 +274,7 @@ async function responderNoSoportado(
 
   await sendText(env, to, texto);
 
-  // Si estaba a media captura de personalización, se le repite qué falta
-  // para que no quede colgado.
+  // Si estaba a media personalización, se le repite qué falta.
   if (session.step === "CUSTOM") {
     const product = session.pendingProductId
       ? findProduct(session.pendingProductId)
@@ -323,8 +294,6 @@ async function sendCatalog(
   to: string,
   session?: Session,
 ): Promise<void> {
-  // Si ya hay un pedido en curso, se recuerda: de lo contrario parece que
-  // se perdió (sobre todo si el cliente vuelve un rato después).
   const n = session?.cart.length ?? 0;
   const encabezado =
     n > 0
@@ -334,8 +303,7 @@ async function sendCatalog(
         )
       : TEXTOS.catalogoEncabezado;
 
-  // Con FLOW_ID configurado: formulario nativo (producto + cantidad +
-  // personalización en una sola pantalla). Sin él: lista interactiva.
+  // Con FLOW_ID se manda el formulario; sin él, la lista.
   if (env.FLOW_ID) {
     const enviado = await sendFlow(
       env,
@@ -343,7 +311,6 @@ async function sendCatalog(
       (n > 0 ? encabezado : TEXTOS.flowCuerpo) + TEXTOS.catalogoNotaPrecios,
       TEXTOS.flowBoton,
       {
-        // El catálogo viaja aquí: el Flow publicado no lo lleva dentro.
         productos: CATALOG.map((p) => ({
           id: p.id,
           title: p.shortName.slice(0, 30),
@@ -357,8 +324,7 @@ async function sendCatalog(
       },
       TEXTOS.flowEncabezado,
     );
-    // Si el Flow no se pudo enviar (ID inválido, no publicado, etc.),
-    // se cae a la lista interactiva en vez de dejar al cliente sin nada.
+    // Si falla el formulario, se manda la lista.
     if (enviado) return;
     console.warn("El Flow falló; usando la lista interactiva de respaldo.");
   }
@@ -385,9 +351,7 @@ async function handleBrowsing(
   input: string,
   session: Session,
 ): Promise<void> {
-  // Los botones del menú siguen funcionando aquí: si el catálogo no se
-  // pudo mostrar (p. ej. un Flow en WhatsApp Web, que no los soporta),
-  // el cliente no queda atrapado en un paso sin salida.
+  // WhatsApp Web no muestra Flows; los botones del menú siguen activos.
   if (input === "ver-catalogo") return sendCatalog(env, to, session);
   if (input === "hablar") {
     session.step = "MENU";
@@ -397,7 +361,6 @@ async function handleBrowsing(
 
   const product = findProduct(input);
   if (!product) {
-    // En vez de repetir el catálogo indefinidamente, se ofrece salida.
     session.step = "MENU";
     await saveSession(env, to, session);
     return sendButtons(env, to, TEXTOS.noEntendi, [
@@ -408,8 +371,7 @@ async function handleBrowsing(
   session.pendingProductId = product.id;
   session.pendingVariant = undefined;
 
-  // Si el producto tiene variantes (p. ej. sabor), se elige antes que la
-  // cantidad: cada unidad es de un solo sabor.
+  // La variante va antes que la cantidad.
   if (product.variantes) {
     session.step = "VARIANT";
     await saveSession(env, to, session);
@@ -599,8 +561,6 @@ async function handleRemove(
     TEXTOS.quitarConfirmado.replace("{articulo}", `${quitado.qty} × ${quitado.name}`),
   );
 
-  // Si el pedido quedó vacío, se vuelve al catálogo en vez de mostrar
-  // un carrito sin nada.
   if (session.cart.length === 0) {
     session.step = "BROWSING";
     await saveSession(env, to, session);
@@ -616,7 +576,6 @@ async function handleDelivery(
   session: Session,
   location?: Incoming["location"],
 ): Promise<void> {
-  // 1) Llegó la ubicación compartida.
   if (location) {
     session.entrega = {
       tipo: "domicilio",
@@ -629,7 +588,6 @@ async function handleDelivery(
     return finishOrder(env, to, session);
   }
 
-  // 2) Eligió recoger en tienda.
   if (input === "entrega-tienda") {
     session.entrega = { tipo: "tienda" };
     await saveSession(env, to, session);
@@ -637,12 +595,12 @@ async function handleDelivery(
     return finishOrder(env, to, session);
   }
 
-  // 3) Eligió domicilio: se le pide la ubicación.
+  // Domicilio: pide la ubicación.
   if (input === "entrega-domicilio") {
     return sendLocationRequest(env, to, TEXTOS.entregaPedirUbicacion);
   }
 
-  // 4) Escribió su dirección a mano en vez de compartir ubicación.
+  // También puede escribir la dirección.
   if (input.length > 8) {
     session.entrega = { tipo: "domicilio", direccion: input };
     await saveSession(env, to, session);
@@ -668,10 +626,7 @@ async function handlePayment(
   return preguntarMetodoPago(env, to, session);
 }
 
-/**
- * Respuesta del formulario nativo: producto + cantidad + personalización
- * llegan juntos, así que el artículo se agrega en un solo paso.
- */
+/** El formulario trae producto, cantidad y personalización juntos. */
 async function handleFlowReply(
   env: Env,
   to: string,
@@ -692,10 +647,8 @@ async function handleFlowReply(
       ? datos.personalizacion.trim()
       : undefined;
 
-  // La personalización solo se guarda si el producto la admite: el campo
-  // del formulario es único para todos los productos.
-  // El formulario no incluye variantes: si el producto las tiene, se
-  // preguntan enseguida en el chat.
+  // El campo de personalización es el mismo para todos los productos,
+  // y las variantes no vienen en el formulario.
   if (product.variantes) {
     session.pendingProductId = product.id;
     session.pendingQty = qty;
@@ -708,8 +661,7 @@ async function handleFlowReply(
   session.step = "CART";
   await saveSession(env, to, session);
 
-  // Si escribió personalización en un producto que no la lleva, se avisa
-  // en vez de ignorarlo en silencio.
+  // Se avisa que ese producto no lleva personalización.
   if (nota && !product.customizable) {
     await sendText(env, to, TEXTOS.flowNotaIgnorada);
   }
@@ -717,10 +669,8 @@ async function handleFlowReply(
   return askCartNext(env, to, session);
 }
 
-// ---------- Cierre del pedido ----------
-
 async function finishOrder(env: Env, to: string, session: Session): Promise<void> {
-  // Datos de entrega antes del cobro: el envío puede cambiar el total.
+  // La entrega va antes del cobro porque puede cambiar el total.
   if (SITE.pedirEntrega && !session.entrega) {
     session.step = "DELIVERY";
     await saveSession(env, to, session);
@@ -815,8 +765,6 @@ async function cerrarSinCobro(env: Env, to: string, session: Session): Promise<v
   await resetSession(env, to);
 }
 
-// ---------- Utilidades ----------
-
 function addToCart(
   session: Session,
   productId: string,
@@ -826,8 +774,7 @@ function addToCart(
   variant?: string,
 ): void {
   const product = findProduct(productId);
-  // Dos personalizaciones o dos sabores distintos del mismo producto son
-  // líneas separadas del pedido.
+  // Otro sabor u otra personalización es otra línea del pedido.
   const existing = session.cart.find(
     (i) => i.productId === productId && i.note === note && i.variant === variant,
   );
@@ -848,7 +795,6 @@ function askCartNext(env: Env, to: string, session: Session) {
     { id: "agregar-mas", title: TEXTOS.carritoAgregar },
     { id: "finalizar", title: TEXTOS.carritoFinalizar },
   ];
-  // El botón de quitar solo aparece si hay algo que quitar.
   if (session.cart.length > 0) {
     botones.splice(1, 0, { id: "quitar", title: TEXTOS.carritoQuitar });
   }

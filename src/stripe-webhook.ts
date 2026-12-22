@@ -1,12 +1,5 @@
-// Webhook de Stripe: es como el bot se entera de que el cliente pagó.
-//
-// Sin esto, el cliente paga, ve la página de gracias, vuelve a WhatsApp…
-// y no encuentra nada. Aquí cerramos el círculo: confirmación al cliente
-// y aviso al negocio de que el pedido ya está pagado.
-//
-// SEGURIDAD: cualquiera puede mandarle un POST a esta ruta fingiendo ser
-// Stripe. Por eso Stripe firma cada evento y aquí se verifica la firma
-// antes de creer una sola palabra del mensaje.
+// Confirma el pago al cliente y al negocio.
+// La firma se verifica antes de usar el evento.
 
 import { marcarPagado } from "./db";
 import { notifyPaid } from "./notify";
@@ -14,7 +7,7 @@ import { TEXTOS } from "./site";
 import type { Env } from "./types";
 import { sendText } from "./whatsapp";
 
-const TOLERANCIA_SEGUNDOS = 300; // rechaza eventos viejos (ataques de repetición)
+const TOLERANCIA_SEGUNDOS = 300; // rechaza eventos viejos
 
 export async function handleStripeWebhook(
   request: Request,
@@ -29,7 +22,7 @@ export async function handleStripeWebhook(
   const firma = request.headers.get("stripe-signature");
   if (!firma) return new Response("Missing signature", { status: 400 });
 
-  // El cuerpo debe leerse SIN parsear: la firma se calcula sobre el texto crudo.
+  // La firma se calcula sobre el texto sin parsear.
   const cuerpo = await request.text();
 
   if (!(await firmaValida(cuerpo, firma, env.STRIPE_WEBHOOK_SECRET))) {
@@ -52,8 +45,7 @@ export async function handleStripeWebhook(
     const folio: string = meta.folio ?? "";
 
     if (telefono) {
-      // Responder 200 de inmediato y mandar los mensajes en segundo plano:
-      // si tardamos, Stripe reintenta y el cliente recibe todo duplicado.
+      // Se responde 200 primero; si no, Stripe reintenta y el mensaje se duplica.
       ctx.waitUntil(
         confirmarPago(env, telefono, pedido, total, folio).catch((err) =>
           console.error("error confirmando pago", err),
@@ -96,11 +88,7 @@ async function confirmarPago(
   await notifyPaid(env, telefono, pedido, montoTexto, folio);
 }
 
-/**
- * Verifica la cabecera `Stripe-Signature`, que llega así:
- *   t=1700000000,v1=5257a869e7...
- * La firma esperada es HMAC-SHA256 de "timestamp.cuerpo" usando el secreto.
- */
+/** Stripe-Signature: t=<timestamp>,v1=<HMAC-SHA256 de "timestamp.cuerpo"> */
 async function firmaValida(
   cuerpo: string,
   cabecera: string,
@@ -142,7 +130,7 @@ async function firmaValida(
   return comparacionSegura(esperada, v1);
 }
 
-/** Compara en tiempo constante: no revela cuántos caracteres coincidieron. */
+/** Compara en tiempo constante. */
 function comparacionSegura(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
   let diferencia = 0;

@@ -1,17 +1,5 @@
-// Interpretación de lenguaje natural.
-//
-// ============================================================
-// REGLA DE ORO: EL MODELO NUNCA LE ESCRIBE AL CLIENTE.
-// Su único trabajo es traducir "quiero 3 de gomitas de toronja"
-// a datos estructurados. A partir de ahí manda el código de
-// siempre: valida contra el catálogo, calcula con los precios
-// reales y responde con los textos de site.ts.
-//
-// Por qué importa: si el modelo redactara, podría inventar un
-// precio o prometer una entrega, y el negocio quedaría atado a
-// esa promesa (le pasó a Air Canada en 2024 y perdió en corte).
-// Como no redacta, no puede prometer nada.
-// ============================================================
+// El modelo solo extrae datos; nunca le escribe al cliente.
+// Precios y textos salen siempre de catalog.ts y site.ts.
 
 import { CATALOG, findProduct } from "./catalog";
 import type { Env } from "./types";
@@ -30,35 +18,22 @@ export interface Interpretacion {
   esPregunta: boolean;
 }
 
-// El catálogo de modelos de Cloudflare cambia: van deprecando unos y
-// agregando otros. Por eso el modelo es una variable — si Cloudflare retira
-// el actual, se cambia en wrangler.jsonc sin tocar código.
-// Para ver cuáles funcionan hoy en tu cuenta, sin desplegar nada:
-// dashboard → AI → Workers AI → Playground.
-// Elegido comparando modelos con /ai-test sobre la tarea real:
-//   llama-3.3-70b-fp8-fast  1.3 s  ✅ correcto
-//   mistral-7b-v0.1         4.9 s  ❌ puso la personalización en "variante"
-//   gemma-4-26b (razonador)  7.1 s  ✅ correcto, pero 5× más lento
-//   glm-4.7-flash           10.5 s  ❌ inventó el id "oblas-personalizadas"
-// Los modelos de razonamiento son lentos para extraer datos: piensan antes
-// de escribir, y aquí no hay nada que razonar.
+// Se puede cambiar por variable si Cloudflare retira el modelo.
+// llama-3.3-70b fue el más rápido con resultado correcto en /ai-test (1.3 s).
 const MODELO_POR_DEFECTO = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 
-// Los modelos de Workers AI no responden todos igual: unos devuelven
-// { response: "..." } y otros el formato de OpenAI
-// { choices: [{ message: { content: "..." } }] }. Los de razonamiento
-// además separan su "pensamiento" en reasoning_content.
+// Según el modelo, la respuesta llega en { response } o en el formato de OpenAI.
 function extraerTexto(r: unknown): string {
   const x = r as any;
   if (typeof x?.response === "string" && x.response) return x.response;
   const msg = x?.choices?.[0]?.message;
   if (typeof msg?.content === "string" && msg.content) return msg.content;
-  // Último recurso: algunos modelos dejan el JSON dentro del razonamiento.
+  // Algunos modelos dejan el JSON dentro del razonamiento.
   if (typeof msg?.reasoning_content === "string") return msg.reasoning_content;
   return "";
 }
 
-/** Llamada cruda al modelo. Expuesta para el probador de /ai-test. */
+/** Llamada directa al modelo. También la usa /ai-test. */
 export async function llamarModelo(
   env: Env,
   modelo: string,
@@ -70,16 +45,13 @@ export async function llamarModelo(
       { role: "system", content: system },
       { role: "user", content: usuario },
     ],
-    // Holgado: los modelos de razonamiento gastan tokens "pensando" antes
-    // de escribir el JSON, y si se corta a media palabra el JSON queda
-    // inválido y la interpretación se pierde entera.
+    // Con margen, para que el JSON no llegue cortado.
     max_tokens: 2000,
-    temperature: 0.1, // baja: queremos extracción, no creatividad
+    temperature: 0.1,
   });
   return extraerTexto(r);
 }
 
-/** Construye las instrucciones a partir del catálogo real. */
 export function construirSystem(): string {
   const catalogoTexto = CATALOG.map((p) => {
     const vars = p.variantes
@@ -109,11 +81,7 @@ Reglas:
 - NUNCA inventes productos, precios ni sabores.`;
 }
 
-/**
- * Intenta entender un mensaje libre. Devuelve null si la IA está apagada,
- * si falla, o si no reconoció nada — en todos esos casos el bot sigue con
- * su comportamiento normal.
- */
+/** Devuelve null si la IA está apagada, falla o no reconoce nada. */
 export async function interpretar(
   env: Env,
   mensaje: string,
@@ -125,7 +93,7 @@ export async function interpretar(
     return null;
   }
 
-  // Mensajes muy cortos no valen la llamada: "hola", "1", "ok".
+  // "hola", "1", "ok" no valen una llamada al modelo.
   if (mensaje.trim().length < 6) return null;
 
   try {
@@ -146,8 +114,6 @@ export async function interpretar(
     );
     return lectura;
   } catch (err) {
-    // El mensaje real importa: normalmente dice si el modelo no existe,
-    // si fue deprecado o si se acabó la cuota.
     const detalle =
       err instanceof Error ? `${err.name}: ${err.message}` : String(err);
     console.error(
@@ -157,13 +123,9 @@ export async function interpretar(
   }
 }
 
-/**
- * Valida la salida del modelo contra el catálogo real.
- * Todo lo que no exista se descarta: el modelo no puede introducir
- * productos, sabores ni cantidades imposibles.
- */
+/** Descarta productos, variantes y cantidades que no existan en el catálogo. */
 export function validar(crudo: string): Interpretacion | null {
-  // El modelo a veces envuelve el JSON en ```json ... ```
+  // A veces el JSON viene envuelto en ```json.
   const limpio = crudo.replace(/```json|```/g, "").trim();
   const inicio = limpio.indexOf("{");
   const fin = limpio.lastIndexOf("}");
@@ -181,22 +143,20 @@ export function validar(crudo: string): Interpretacion | null {
 
   for (const item of Array.isArray(datos?.articulos) ? datos.articulos : []) {
     const producto = findProduct(String(item?.productId ?? ""));
-    if (!producto) continue; // producto inventado: fuera
+    if (!producto) continue;
 
-    // La variante debe existir en ese producto exactamente.
     let variante: string | undefined;
     if (producto.variantes) {
       const propuesta = String(item?.variante ?? "").trim();
       variante = producto.variantes.opciones.find(
         (o) => o.toLowerCase() === propuesta.toLowerCase(),
       );
-      // Sin sabor válido, el bot lo preguntará por chat.
+      // Sin variante válida, se pregunta por chat.
     }
 
     const n = Number(item?.cantidad);
     const cantidad = Number.isFinite(n) && n >= 1 && n <= 99 ? Math.floor(n) : 1;
 
-    // La personalización solo se conserva si el producto la admite.
     const texto = String(item?.personalizacion ?? "").trim();
     const personalizacion =
       producto.customizable && texto && texto !== "null" ? texto.slice(0, 300) : undefined;

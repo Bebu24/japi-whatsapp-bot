@@ -1,10 +1,4 @@
-// Registro de pedidos en D1 (la base SQL de Cloudflare).
-//
-// Sin esto, un pedido existe solo como mensaje de WhatsApp: si el dueño
-// borra el chat, se perdió. Aquí queda guardado, consultable y con folio.
-//
-// D1 es OPCIONAL: si el binding no está configurado, el bot sigue
-// funcionando igual y solo deja un aviso en los logs.
+// Pedidos en D1. Si no hay binding, el bot funciona igual y solo avisa en los logs.
 
 import { SITE } from "./site";
 import type { CartItem, Env } from "./types";
@@ -18,7 +12,7 @@ export interface Pedido {
   articulos: string; // JSON del carrito
   total: number; // pesos
   estado: EstadoPedido;
-  entrega?: string | null; // JSON de la entrega (puede faltar en pedidos viejos)
+  entrega?: string | null; // JSON; falta en pedidos viejos
 }
 
 const ESQUEMA = `
@@ -32,14 +26,12 @@ CREATE TABLE IF NOT EXISTS pedidos (
   entrega TEXT
 );`;
 
-// Se crea la tabla una vez por isolate; es barato y evita que Sergio
-// tenga que correr SQL a mano al dar de alta un cliente.
+// Una vez por isolate.
 let esquemaListo = false;
 async function prepararEsquema(db: D1Database): Promise<void> {
   if (esquemaListo) return;
   await db.exec(ESQUEMA.replace(/\n/g, " ").trim());
-  // Migración para bases creadas antes de que existiera la columna.
-  // Falla sin consecuencias si la columna ya está.
+  // Para bases creadas antes de que existiera la columna.
   try {
     await db.exec("ALTER TABLE pedidos ADD COLUMN entrega TEXT");
   } catch {
@@ -49,10 +41,8 @@ async function prepararEsquema(db: D1Database): Promise<void> {
 }
 
 /**
- * Folio corto y legible; sin caracteres que se confundan (O/0, I/1).
- * 6 caracteres sobre 32 símbolos ≈ mil millones de combinaciones: con
- * 5 había ~6 colisiones por cada 20 mil folios, y como el folio es clave
- * primaria, una colisión perdería el pedido.
+ * Sin caracteres que se confundan (O/0, I/1). Es clave primaria: con 5
+ * caracteres las colisiones ya eran probables.
  */
 export function nuevoFolio(): string {
   const abc = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -92,7 +82,7 @@ export async function guardarPedido(
       )
       .run();
   } catch (err) {
-    // Un fallo al guardar nunca debe tumbar la conversación del cliente.
+    // Si falla el guardado, la conversación sigue.
     console.error("error guardando pedido", err);
   }
 }

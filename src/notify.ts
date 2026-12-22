@@ -1,14 +1,6 @@
 // Aviso al negocio cuando entra un pedido.
-//
-// Sin esto, el pedido termina bonito en el chat del cliente y nadie del
-// negocio se entera. El destino es BUSINESS_WHATSAPP (una variable), así
-// que al vender el sistema se cambia el número y ya — no se toca el código.
-//
-// Dos caminos:
-//  - Con NOTIFY_TEMPLATE_NAME: manda una plantilla aprobada por Meta.
-//    Funciona SIEMPRE. Es lo que se usa en producción.
-//  - Sin ella: manda texto libre. Solo llega si el negocio le escribió al
-//    bot en las últimas 24 h. Sirve para probar rápido, no para producción.
+// Con NOTIFY_TEMPLATE_NAME usa una plantilla aprobada. Sin ella manda texto
+// libre, que solo llega si el negocio escribió en las últimas 24 h.
 
 import { formatMXN } from "./catalog";
 import { textoEntrega } from "./flow";
@@ -16,14 +8,14 @@ import { TEXTOS } from "./site";
 import type { Env, Session } from "./types";
 import { sendTemplate, sendText } from "./whatsapp";
 
-/** 521XXXXXXXXXX y 52XXXXXXXXXX son la misma línea mexicana. */
+/** 521XXXXXXXXXX y 52XXXXXXXXXX son la misma línea. */
 function mismoNumero(a: string, b: string): boolean {
   const limpia = (n: string) =>
     n.startsWith("521") && n.length === 13 ? "52" + n.slice(3) : n;
   return limpia(a) === limpia(b);
 }
 
-/** Aviso de que un pedido ya fue PAGADO (lo dispara el webhook de Stripe). */
+/** Lo dispara el webhook de Stripe. */
 export async function notifyPaid(
   env: Env,
   customerPhone: string,
@@ -50,10 +42,8 @@ export async function notifyBusiness(
   folio = "",
 ): Promise<void> {
   const destino = env.BUSINESS_WHATSAPP?.trim();
-  if (!destino) return; // sin destino configurado: no se avisa a nadie
+  if (!destino) return;
 
-  // México entrega el número del cliente como 521XXXXXXXXXX y en la
-  // configuración se escribe 52XXXXXXXXXX: hay que comparar normalizado.
   if (mismoNumero(destino, customerPhone)) {
     console.warn(
       "BUSINESS_WHATSAPP es el mismo número del cliente: el aviso caerá en la " +
@@ -68,8 +58,7 @@ export async function notifyBusiness(
   const totalTexto = total > 0 ? formatMXN(total) : "a cotizar";
 
   if (env.NOTIFY_TEMPLATE_NAME) {
-    // Los parámetros de plantilla no admiten saltos de línea: todo va
-    // en una sola línea, separado por " · ".
+    // Los parámetros de plantilla no admiten saltos de línea.
     const enUnaLinea = session.cart
       .map((i) => {
         const nota = i.note ? ` (${i.note})` : "";
@@ -102,10 +91,7 @@ export async function notifyBusiness(
 }
 
 
-/**
- * Confirmación de pago hecha a mano desde el panel (transferencia, CoDi,
- * efectivo). Devuelve false si no se pudo avisar al cliente.
- */
+/** Pago confirmado desde el panel. Devuelve false si no se pudo avisar. */
 export async function confirmarPagoManual(
   env: Env,
   telefonoCliente: string,

@@ -1,22 +1,18 @@
 {
-  // Configuración del Worker. El deploy se dispara con cada push al repo.
   "name": "japi-whatsapp-bot",
   "main": "src/index.ts",
   "compatibility_date": "2026-07-01",
 
-  // Fotos de producto servidas desde /products/*.jpg. Las rutas que no
-  // corresponden a un archivo (webhook, /pedidos…) las atiende el Worker.
   "assets": {
     "directory": "./public"
   },
 
-  // Modelo de lenguaje (Workers AI). No cuesta nada tenerlo declarado:
-  // solo se llama si AI_ENABLED es "true".
+  // Solo se usa si AI_ENABLED es "true".
   "ai": {
     "binding": "AI"
   },
 
-  // Memoria de las conversaciones: un Durable Object por número de teléfono.
+  // Una conversación por número de teléfono.
   "durable_objects": {
     "bindings": [
       {
@@ -26,11 +22,6 @@
     ]
   },
 
-  // Registro de pedidos (opcional pero recomendado).
-  // PASOS: dashboard → Storage & Databases → D1 → Create database
-  // (nombre sugerido: japi-bot-pedidos) → copiar el Database ID →
-  // descomentar el bloque de abajo y pegarlo. La tabla se crea sola.
-  //
   "d1_databases": [
      {
        "binding": "DB",
@@ -39,7 +30,6 @@
      }
    ],
 
-  // Registra la clase con almacenamiento SQLite (variante del plan gratuito).
   "migrations": [
     {
       "tag": "v1",
@@ -47,50 +37,35 @@
     }
   ],
 
-  // Variables NO secretas. Al vender el sistema, esto es lo que se cambia.
   "vars": {
     "PHONE_NUMBER_ID": "1293437233844300",
 
-    // URL pública del Worker, SIN barra final. A ella regresa el cliente
-    // tras pagar (/gracias y /cancelado). Si algún día hay dominio propio,
-    // se cambia aquí.
+    // Sin barra final. Stripe regresa aquí al cliente.
     "PUBLIC_BASE_URL": "https://japi-whatsapp-bot.novuschronos.workers.dev",
 
-    // "stripe" = el pedido cierra con link de pago.
-    // "whatsapp" = el pedido cierra con "el negocio te confirma".
+    // "stripe": link de pago. "whatsapp": el negocio confirma.
     "ORDER_MODE": "stripe",
 
-    // ← EL INTERRUPTOR ENTRE LAS DOS VERSIONES DEL BOT.
-    // "true"  = entiende mensajes escritos ("quiero 3 gomitas de toronja")
-    // "false" = versión clásica, solo botones y listas
+    // "true": entiende texto libre. "false": solo botones y listas.
     "AI_ENABLED": "true",
 
-    // Modelo de Workers AI. Vacío = el predeterminado del código
-    // (llama-3.3-70b-fp8-fast: ~1.3 s y correcto en las pruebas).
-    // Si Cloudflare lo depreca, comparar alternativas con:
-    //   /ai-test?model=@cf/uno/a,@cf/otro/b
+    // Vacío = modelo por defecto de src/ai.ts.
     "AI_MODEL": "",
 
-    // Formulario nativo (WhatsApp Flows). Vacío = lista interactiva normal.
-    // El FLOW_ID se obtiene al crear el Flow en el panel de Meta (ver README).
+    // Vacío = lista interactiva.
     "FLOW_ID": "",
     "FLOW_MODE": "draft",
 
-    // Número humano para "Hablar con el negocio" (formato 52XXXXXXXXXX).
-    // Vacío = el equipo contesta en este mismo chat (escenario coexistencia).
+    // Vacío = el equipo contesta en este mismo chat.
     "HUMAN_WHATSAPP": "524774636307",
 
-    // Número que recibe el aviso de cada pedido (formato 52XXXXXXXXXX).
-    // ⚠️ EN LA DEMO: el número de Sergio o de su socio. NUNCA el de Japi.
-    // Debe estar en la lista de destinatarios de prueba de Meta.
+    // Recibe el aviso de cada pedido.
     "BUSINESS_WHATSAPP": "524774636307",
 
-    // Plantilla aprobada por Meta para el aviso (ver README §Aviso).
-    // Déjala vacía para probar con texto libre dentro de la ventana de 24 h.
+    // Vacío = texto libre, solo dentro de la ventana de 24 h.
     "NOTIFY_TEMPLATE_NAME": "",
     "NOTIFY_TEMPLATE_LANG": "es_MX"
   }
 
-  // Secretos (WHATSAPP_TOKEN, VERIFY_TOKEN, STRIPE_SECRET_KEY) van en el
-  // dashboard: Settings → Variables and Secrets, tipo "Secret". Nunca aquí.
+  // Los secretos van en Cloudflare, no aquí.
 }

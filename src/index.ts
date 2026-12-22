@@ -1,8 +1,3 @@
-// Punto de entrada del Worker.
-// - GET  /webhook : Meta lo llama UNA vez al configurar, para verificar que
-//                   el endpoint es tuyo (te manda un reto y hay que devolverlo).
-// - POST /webhook : Meta lo llama cada vez que alguien le escribe al bot.
-
 import { handleMessage, type Incoming } from "./flow";
 import { construirSystem, llamarModelo, validar } from "./ai";
 import { listarPedidos, marcarPagado, obtenerPedido } from "./db";
@@ -17,23 +12,17 @@ export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
 
-    // Páginas de retorno del checkout de Stripe.
     if (url.pathname === "/gracias") return html(PAGINA_GRACIAS);
     if (url.pathname === "/cancelado") return html(PAGINA_CANCELADO);
 
-    // Probador de modelos de IA (protegido con las credenciales del panel).
-    // Permite verificar qué modelo funciona sin desplegar cada intento:
-    //   /ai-test                        → prueba el modelo configurado
-    //   /ai-test?model=@cf/otro/modelo  → prueba uno específico
+    // Compara modelos de IA: /ai-test?model=@cf/a/b,@cf/c/d
     if (url.pathname === "/ai-test") return probarModelo(request, env, url);
 
-    // Panel de pedidos del negocio (protegido).
     if (url.pathname === "/pedidos") return panelPedidos(request, env);
     if (url.pathname === "/pedidos/confirmar") {
       return confirmarPedido(request, env, ctx);
     }
 
-    // Webhook de Stripe (confirmación de pago).
     if (url.pathname === "/stripe-webhook") {
       if (request.method !== "POST") {
         return new Response("Method not allowed", { status: 405 });
@@ -51,11 +40,7 @@ export default {
   },
 } satisfies ExportedHandler<Env>;
 
-/**
- * Panel de pedidos con autenticación básica del navegador.
- * Si no hay credenciales configuradas, la ruta se apaga: nunca se sirven
- * datos de clientes sin protección.
- */
+/** Panel de pedidos con autenticación básica. Sin credenciales, la ruta no existe. */
 async function panelPedidos(request: Request, env: Env): Promise<Response> {
   if (!env.ADMIN_USER || !env.ADMIN_PASSWORD) {
     return new Response("Panel no configurado (faltan ADMIN_USER/ADMIN_PASSWORD).", {
@@ -80,10 +65,7 @@ async function panelPedidos(request: Request, env: Env): Promise<Response> {
   }
 }
 
-/**
- * Confirmación manual de pago desde el panel (transferencia, CoDi, efectivo).
- * Avisa al cliente por WhatsApp y marca el pedido como pagado.
- */
+/** Confirma un pago manual (transferencia, CoDi, efectivo) y avisa al cliente. */
 async function confirmarPedido(
   request: Request,
   env: Env,
@@ -115,7 +97,7 @@ async function confirmarPedido(
   const pedido = await obtenerPedido(env, folio);
   if (!pedido) return new Response("Pedido no encontrado", { status: 404 });
 
-  // Si ya estaba pagado, no se vuelve a avisar al cliente.
+  // Si ya estaba pagado, no se avisa otra vez.
   if (pedido.estado !== "pagado") {
     await marcarPagado(env, folio);
     ctx.waitUntil(
@@ -125,7 +107,6 @@ async function confirmarPedido(
     );
   }
 
-  // Redirigir de vuelta al panel para que se vea el cambio.
   return new Response(null, { status: 303, headers: { Location: "/pedidos" } });
 }
 
@@ -157,9 +138,6 @@ async function probarModelo(
     );
   }
 
-  // Uno o varios modelos separados por coma:
-  //   /ai-test?model=@cf/a/b
-  //   /ai-test?model=@cf/a/b,@cf/c/d,@cf/e/f
   const lista = (
     url.searchParams.get("model")?.trim() ||
     env.AI_MODEL?.trim() ||
@@ -168,9 +146,8 @@ async function probarModelo(
     .split(",")
     .map((m) => m.trim())
     .filter(Boolean)
-    .slice(0, 6); // tope: cada uno es una llamada real
+    .slice(0, 6); // cada modelo es una llamada real
 
-  // Mensaje de prueba: la tarea REAL del bot, no un "di hola".
   const mensaje =
     url.searchParams.get("msg") ||
     "quiero 3 bolsas de gomitas de toronja y 5 obleas que digan Feliz Cumple Ana";
@@ -203,7 +180,6 @@ async function probarModelo(
     }),
   );
 
-  // Los que funcionan, primero; entre ellos, el más rápido arriba.
   resultados.sort((a, b) => Number(b.ok) - Number(a.ok) || a.ms - b.ms);
 
   return Response.json({
@@ -223,7 +199,7 @@ function credencialesValidas(cabecera: string, usuario: string, clave: string): 
   }
   const i = descifrado.indexOf(":");
   if (i < 0) return false;
-  // Comparación en tiempo constante de ambos campos juntos.
+  // Comparación en tiempo constante.
   return iguales(descifrado, `${usuario}:${clave}`);
 }
 
@@ -257,8 +233,7 @@ async function receiveMessage(
   env: Env,
   ctx: ExecutionContext,
 ): Promise<Response> {
-  // Meta reintenta si no respondemos rápido con 200, así que contestamos
-  // de inmediato y procesamos el mensaje "en segundo plano" con waitUntil.
+  // Se responde 200 de inmediato para que Meta no reintente.
   let body: unknown;
   try {
     body = await request.json();
@@ -279,18 +254,16 @@ async function receiveMessage(
   return new Response("OK", { status: 200 });
 }
 
-// Saca del JSON enorme de Meta solo lo que nos importa.
 function extractMessage(body: unknown): (Incoming & { messageId?: string }) | null {
   try {
-    // Estructura: entry[0].changes[0].value.messages[0]
+    // entry[0].changes[0].value.messages[0]
     const value = (body as any)?.entry?.[0]?.changes?.[0]?.value;
     const m = value?.messages?.[0];
-    if (!m) return null; // puede ser una notificación de estado (entregado/leído): ignorar
+    if (!m) return null; // También llegan avisos de entregado o leído.
 
     const base = { from: m.from as string, messageId: m.id as string | undefined };
 
     if (m.type === "text") return { ...base, text: m.text?.body };
-    // Ubicación compartida por el cliente (respuesta a location_request).
     if (m.type === "location" && m.location) {
       return {
         ...base,
@@ -307,7 +280,7 @@ function extractMessage(body: unknown): (Incoming & { messageId?: string }) | nu
       const i = m.interactive;
       if (i?.type === "button_reply") return { ...base, replyId: i.button_reply?.id };
       if (i?.type === "list_reply") return { ...base, replyId: i.list_reply?.id };
-      // Respuesta de un Flow: el formulario llega como JSON en texto.
+      // El formulario llega como JSON en texto.
       if (i?.type === "nfm_reply") {
         try {
           const datos = JSON.parse(i.nfm_reply?.response_json ?? "{}");
@@ -318,8 +291,6 @@ function extractMessage(body: unknown): (Incoming & { messageId?: string }) | nu
         }
       }
     }
-    // Tipos que el bot no procesa: se informa cuál llegó, para responder
-    // algo específico en vez de repetir el menú en silencio.
     const noSoportados = [
       "audio", "image", "sticker", "video", "document",
       "contacts", "voice", "reaction",
